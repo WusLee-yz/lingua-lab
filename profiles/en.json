@@ -1,0 +1,29 @@
+{
+  "code": "en",
+  "name": "English",
+  "nativeName": "English",
+  "direction": "ltr",
+  "wordSegmentation": "whitespace",
+  "caseSensitiveDictation": false,
+  "specialChars": { "lower": [], "upper": [] },
+  "fontFamily": "serif-latin",
+  "defaultLevel": "B2",
+  "levels": ["A2", "B1", "B1-B2", "B2", "C1", "C2"],
+  "captionLangs": ["en", "en-US", "en-GB", "en-AU", "en-CA"],
+  "whisperLang": "en",
+  "stripArticlePattern": "^(the|a|an)\\s+",
+  "grammarCategories": [
+    { "id": "verbs_tenses", "label": { "zh": "动词与时态", "en": "Verbs & Tenses" } },
+    { "id": "clauses_syntax", "label": { "zh": "从句与句法", "en": "Clauses & Syntax" } },
+    { "id": "phrasal_collocations", "label": { "zh": "短语动词与搭配", "en": "Phrasal Verbs & Collocations" } },
+    { "id": "conditionals_modals", "label": { "zh": "条件句与情态动词", "en": "Conditionals & Modals" } },
+    { "id": "prepositions_articles", "label": { "zh": "介词与冠词", "en": "Prepositions & Articles" } }
+  ],
+  "dictionaries": [
+    { "id": "cambridge", "label": "Cambridge", "urlTemplate": "https://dictionary.cambridge.org/dictionary/english/{q}" },
+    { "id": "merriam-webster", "label": "Merriam-Webster", "urlTemplate": "https://www.merriam-webster.com/dictionary/{q}" },
+    { "id": "forvo", "label": "Forvo", "urlTemplate": "https://forvo.com/search/{q}/en/" }
+  ],
+  "diacriticHint": false,
+  "promptHints": "Use base forms for verbs and singular lemmas for count nouns. Record irregular inflections and countability. Note connected speech and register where relevant. Keep phrasal verbs together and explain aspect, modals and article choices in context."
+}

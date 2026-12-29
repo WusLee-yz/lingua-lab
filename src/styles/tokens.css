@@ -1,0 +1,72 @@
+/* ============================================================================
+ * Deutsch Lab — Locked Design System Tokens (设计方案.md §2)
+ * "Looks like a publication. Works like an instrument."
+ * ============================================================================ */
+
+:root {
+  /* 1. Exact 9-Color Solid Palette (Zero grain, zero noise, zero blue) */
+  --bg-paper: #F4F1EA;
+  --bg-focus: #FFFFFF;
+  --bg-inset: #ECE8DF;
+  --ink-primary: #141414;
+  --ink-secondary: #645F56;
+  --rule-soft: #D5D0C5;
+  --sync-idle: #9A968E;
+  --nts-bg: #111111;
+  --signal-red: #C81E1E; /* RAL 3020 Verkehrsrot — strict 3-category whitelist */
+
+  /* 2. Typography Stacks (Dual-track CJK Serif/Sans + Playfair Display oldstyle serif numerals) */
+  --font-serif-de: 'Playfair Numerals', 'Literata Variable', 'Literata', Georgia, serif;
+  --font-serif-cjk: 'Noto Serif JP', 'Hiragino Mincho ProN', 'YuMincho', 'Noto Serif SC', serif;
+  --font-serif-kr: 'Noto Serif KR', 'AppleMyungjo', 'Batang', 'Noto Serif JP', 'Noto Serif SC', serif;
+  --font-serif-rtl: 'Amiri', 'Noto Naskh Arabic', 'Geeza Pro', Georgia, 'Times New Roman', serif;
+  --font-serif-zh: 'Playfair Numerals', 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', serif;
+  --font-sans-zh: 'Noto Sans SC', 'Source Han Sans SC', 'Hiragino Sans GB', sans-serif;
+  --font-mono: 'IBM Plex Mono', 'Noto Sans SC', ui-monospace, Menlo, Consolas, monospace;
+
+  /* 3. Five-Tier Frequency-Stratified Motion Tokens (No spring / bounce / 3D) */
+  --motion-instant: 0ms;
+  --motion-mechanical: 80ms;
+  --motion-fast: 120ms;
+  --motion-standard: 150ms;
+  --motion-editorial: 240ms; /* Strictly reserved for Today first cold start */
+
+  --ease-instant: linear;
+  --ease-mechanical: linear;
+  --ease-fast: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-editorial: cubic-bezier(0.2, 0, 0, 1);
+
+  /* 4. Hard Layout Geometry */
+  --topbar-h: 48px;
+  --nts-bar-h: 44px;
+  --subbar-h: 32px;
+  --toolbar-h: 36px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --mobile-tabbar-h: 50px;
+
+  /* 5. Typography Scale */
+  --text-reading-short: 24px;
+  --leading-reading-short: 1.55;
+  --text-reading-long: 20px;
+  --leading-reading-long: 1.6;
+  --text-listening: 18px;
+  --leading-listening: 1.65;
+  --leading-diff: 2.15;
+  --text-vocab-de: 14.5px;
+  --text-vocab-zh: 13px;
+  --vocab-row-h: 36px;
+  --text-fsrs-head: 32px;
+  --text-mono-meta: 11px;
+  --text-mono-nav: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-mechanical: 0ms;
+    --motion-fast: 0ms;
+    --motion-standard: 0ms;
+    --motion-editorial: 0ms;
+  }
+}

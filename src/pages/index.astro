@@ -1,0 +1,8 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import TodayPage from '../components/pages/TodayPage.svelte';
+---
+
+<BaseLayout title="Today · Deutsch Lab">
+  <TodayPage client:only="svelte" />
+</BaseLayout>

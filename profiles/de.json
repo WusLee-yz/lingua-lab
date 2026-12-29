@@ -1,0 +1,41 @@
+{
+  "code": "de",
+  "name": "German",
+  "nativeName": "Deutsch",
+  "direction": "ltr",
+  "wordSegmentation": "whitespace",
+  "caseSensitiveDictation": true,
+  "specialChars": {
+    "lower": ["ä", "ö", "ü", "ß"],
+    "upper": ["Ä", "Ö", "Ü"]
+  },
+  "fontFamily": "serif-latin",
+  "defaultLevel": "B1-B2",
+  "levels": ["A2", "B1", "B1-B2", "B2", "C1"],
+  "captionLangs": ["de", "de-DE", "de-AT", "de-CH"],
+  "whisperLang": "de",
+  "stripArticlePattern": "^(der|die|das)\\s+",
+  "grammarCategories": [
+    { "id": "verbs_tenses", "label": { "zh": "动词与时态", "en": "Verbs & Tenses" } },
+    { "id": "syntax_clauses", "label": { "zh": "句法从句", "en": "Syntax & Clauses" } },
+    { "id": "passive_alt", "label": { "zh": "被动与替代", "en": "Passive & Alternatives" } },
+    { "id": "subjunctive", "label": { "zh": "虚拟式", "en": "Subjunctive" } },
+    { "id": "prepositions_case", "label": { "zh": "介词与格", "en": "Prepositions & Case" } }
+  ],
+  "articleGender": {
+    "maskOnFlashcard": true,
+    "articles": [
+      { "pattern": "^der\\s+", "code": "M", "label": {"zh": "阳性", "en": "Masc.", "ja": "男性", "fr": "Masc.", "es": "Masc.", "de": "Mask."} },
+      { "pattern": "^die\\s+", "code": "F", "label": {"zh": "阴性", "en": "Fem.", "ja": "女性", "fr": "Fém.", "es": "Fem.", "de": "Fem."} },
+      { "pattern": "^das\\s+", "code": "N", "label": {"zh": "中性", "en": "Neut.", "ja": "中性", "fr": "Neutre", "es": "Neutro", "de": "Neutr."} }
+    ]
+  },
+  "dictionaries": [
+    { "id": "dwds", "label": "DWDS", "urlTemplate": "https://www.dwds.de/wb/{q}" },
+    { "id": "duden", "label": "Duden", "urlTemplate": "https://www.duden.de/suchen/dudenonline/{q}" },
+    { "id": "wiktionary", "label": "Wiktionary", "urlTemplate": "https://de.wiktionary.org/wiki/{q}" },
+    { "id": "forvo", "label": "Forvo", "urlTemplate": "https://forvo.com/search/{q}/de/" }
+  ],
+  "diacriticHint": false,
+  "promptHints": "Use the nominative singular with its definite article for nouns and include the plural in morphology. Give verb infinitives, mark separable prefixes (e.g. an·fangen), and include 3. Sg. Präsens, Präteritum and Perfekt in morphology. Explain case government and verb position in context."
+}

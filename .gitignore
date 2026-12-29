@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+.astro/
+
+# MoEngine local dev state
+.moe/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# OS / Editor
+.DS_Store
+*.log
+
+# Self-hosted runtime data
+/data/
+.local-*-data/
+
+# Self-hosted Python server
+/server/.venv/
+/server/.uv-cache/
+/server/.pytest_cache/
+/server/**/__pycache__/
+/server/data/
+
+# Local Python pipeline
+/pipeline/.venv/
+/pipeline/**/.uv-cache/
+/pipeline/.pytest_cache/
+/pipeline/**/__pycache__/
+/pipeline/output/
+/pipeline/*.sqlite*
+/pipeline/x_cookies.json
+/pipeline/cookies.txt
+/pipeline/twitterapi_key

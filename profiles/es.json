@@ -1,0 +1,39 @@
+{
+  "code": "es",
+  "name": "Spanish",
+  "nativeName": "Español",
+  "direction": "ltr",
+  "wordSegmentation": "whitespace",
+  "caseSensitiveDictation": false,
+  "specialChars": {
+    "lower": ["á", "é", "í", "ó", "ú", "ü", "ñ", "¿", "¡"],
+    "upper": ["Á", "É", "Í", "Ó", "Ú", "Ü", "Ñ"]
+  },
+  "fontFamily": "serif-latin",
+  "defaultLevel": "B1-B2",
+  "levels": ["A2", "B1", "B1-B2", "B2", "C1"],
+  "captionLangs": ["es", "es-ES", "es-MX", "es-419", "es-AR"],
+  "whisperLang": "es",
+  "stripArticlePattern": "^(el|la|los|las)\\s+",
+  "grammarCategories": [
+    { "id": "verbs_tenses", "label": { "zh": "动词与时态", "en": "Verbs & Tenses" } },
+    { "id": "ser_estar_por_para", "label": { "zh": "ser 与 estar、por 与 para", "en": "Ser vs. Estar & Por vs. Para" } },
+    { "id": "subjunctive_mood", "label": { "zh": "虚拟式与语气", "en": "Subjunctive & Mood" } },
+    { "id": "pronouns_clauses", "label": { "zh": "代词与从句", "en": "Pronouns & Clauses" } },
+    { "id": "prepositions_idioms", "label": { "zh": "介词与惯用语", "en": "Prepositions & Idioms" } }
+  ],
+  "articleGender": {
+    "maskOnFlashcard": true,
+    "articles": [
+      { "pattern": "^(el|un|los)\\s+", "code": "M", "label": {"zh": "阳性", "en": "Masc.", "ja": "男性", "fr": "Masc.", "es": "Masc.", "de": "Mask."} },
+      { "pattern": "^(la|una|las)\\s+", "code": "F", "label": {"zh": "阴性", "en": "Fem.", "ja": "女性", "fr": "Fém.", "es": "Fem.", "de": "Fem."} }
+    ]
+  },
+  "dictionaries": [
+    { "id": "rae", "label": "RAE", "urlTemplate": "https://dle.rae.es/{q}" },
+    { "id": "wordreference", "label": "WordReference", "urlTemplate": "https://www.wordreference.com/esen/{q}" },
+    { "id": "forvo", "label": "Forvo", "urlTemplate": "https://forvo.com/search/{q}/es/" }
+  ],
+  "diacriticHint": true,
+  "promptHints": "Give nouns with their definite article and record gender and irregular plurals. Use infinitives including pronominal -se where relevant. Note irregular stem changes in morphology. Explain subjunctive triggers, clitic placement, ser versus estar and por versus para."
+}

@@ -1,0 +1,25 @@
+# =============================================================================
+# Lingua Lab — Caddy v2 Automatic HTTPS Reverse Proxy Example
+# =============================================================================
+# 1. Copy this file to ./Caddyfile
+# 2. Set SITE_DOMAIN=lang.example.com and COOKIE_SECURE=true in .env.
+#    Keep BIND_HOST=127.0.0.1. Caddy reaches the app over the Compose network.
+#    Compose passes only SITE_DOMAIN from .env to Caddy.
+# 3. Point DNS A/AAAA records for SITE_DOMAIN to your server
+# 4. Run: docker compose --profile https up -d
+# =============================================================================
+
+{$SITE_DOMAIN} {
+    encode zstd gzip
+
+    # Allow audio file uploads (MP3, M4A, WAV, OGG, FLAC, etc.)
+    # Match or slightly exceed MAX_UPLOAD_BYTES in .env (default 200 MiB).
+    request_body {
+        max_size 256MB
+    }
+
+    reverse_proxy lingualab:8080 {
+        # Stream HTTP Range audio responses immediately without buffering whole files.
+        flush_interval -1
+    }
+}

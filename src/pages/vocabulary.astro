@@ -1,0 +1,8 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import VocabularyPage from '../components/pages/VocabularyPage.svelte';
+---
+
+<BaseLayout title="Vocabulary · Deutsch Lab">
+  <VocabularyPage client:only="svelte" />
+</BaseLayout>

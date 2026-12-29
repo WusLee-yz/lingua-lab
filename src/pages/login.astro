@@ -1,0 +1,8 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import LoginPage from '../components/pages/LoginPage.svelte';
+---
+
+<BaseLayout title="Sign In · Lingua Lab">
+  <LoginPage client:only="svelte" />
+</BaseLayout>

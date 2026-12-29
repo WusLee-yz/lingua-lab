@@ -1,0 +1,33 @@
+{
+  "code": "ja",
+  "name": "Japanese",
+  "nativeName": "日本語",
+  "direction": "ltr",
+  "wordSegmentation": "segmenter",
+  "caseSensitiveDictation": false,
+  "specialChars": { "lower": [], "upper": [] },
+  "fontFamily": "serif-cjk",
+  "defaultLevel": "N3-N2",
+  "levels": ["N5", "N4", "N3", "N3-N2", "N2", "N1"],
+  "captionLangs": ["ja", "ja-JP"],
+  "whisperLang": "ja",
+  "stripArticlePattern": "",
+  "grammarCategories": [
+    { "id": "particles", "label": { "zh": "助词", "en": "Particles" } },
+    { "id": "verb_conjugation", "label": { "zh": "动词活用", "en": "Verb Conjugation" } },
+    { "id": "keigo_style", "label": { "zh": "敬语与语体", "en": "Honorifics & Register" } },
+    { "id": "clause_connectors", "label": { "zh": "从句与连接表达", "en": "Clauses & Connectors" } },
+    { "id": "expressions_nuance", "label": { "zh": "表达与语感", "en": "Expressions & Nuance" } }
+  ],
+  "readingAid": {
+    "display": "ruby",
+    "label": { "zh": "振假名", "en": "Furigana", "ja": "ふりがな", "fr": "Furigana", "es": "Furigana", "de": "Furigana" }
+  },
+  "dictionaries": [
+    { "id": "jisho", "label": "Jisho", "urlTemplate": "https://jisho.org/search/{q}" },
+    { "id": "weblio", "label": "Weblio", "urlTemplate": "https://www.weblio.jp/content/{q}" },
+    { "id": "forvo", "label": "Forvo", "urlTemplate": "https://forvo.com/search/{q}/ja/" }
+  ],
+  "diacriticHint": false,
+  "promptHints": "Use dictionary forms for verbs and adjectives and supply kana readings for kanji. Keep surface forms in the original script without inserted spaces. Explain particles, conjugation and politeness in context."
+}

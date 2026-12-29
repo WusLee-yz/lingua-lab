@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Deutsch Lab</title>
+  <rect width="128" height="128" fill="#F4F1EA"/>
+  <rect x="2" y="2" width="124" height="124" fill="none" stroke="#141414" stroke-width="4"/>
+  <path fill="#141414" fill-rule="evenodd" d="M24 24H59a40 40 0 0 1 0 80H24Z M50 44v40l32-20Z"/>
+  <rect x="92" y="92" width="12" height="12" fill="#C81E1E"/>
+</svg>

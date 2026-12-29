@@ -1,0 +1,40 @@
+{
+  "code": "fr",
+  "name": "French",
+  "nativeName": "Français",
+  "direction": "ltr",
+  "wordSegmentation": "whitespace",
+  "caseSensitiveDictation": false,
+  "specialChars": {
+    "lower": ["é", "è", "ê", "ë", "à", "â", "ç", "î", "ï", "ô", "ù", "û", "œ"],
+    "upper": ["É", "È", "Ê", "À", "Ç", "Œ"]
+  },
+  "fontFamily": "serif-latin",
+  "defaultLevel": "B1-B2",
+  "levels": ["A2", "B1", "B1-B2", "B2", "C1"],
+  "captionLangs": ["fr", "fr-FR", "fr-CA", "fr-BE", "fr-CH"],
+  "whisperLang": "fr",
+  "stripArticlePattern": "^((le|la|les)\\s+|l['’]\\s*)",
+  "grammarCategories": [
+    { "id": "verbs_tenses", "label": { "zh": "动词与时态", "en": "Verbs & Tenses" } },
+    { "id": "pronouns_syntax", "label": { "zh": "代词与句法", "en": "Pronouns & Syntax" } },
+    { "id": "subjunctive_mood", "label": { "zh": "虚拟式与语气", "en": "Subjunctive & Mood" } },
+    { "id": "prepositions_articles", "label": { "zh": "介词与冠词", "en": "Prepositions & Articles" } },
+    { "id": "idioms_nuance", "label": { "zh": "惯用语与语感", "en": "Idioms & Nuance" } }
+  ],
+  "articleGender": {
+    "maskOnFlashcard": true,
+    "articles": [
+      { "pattern": "^(le|un)\\s+", "code": "M", "label": {"zh": "阳性", "en": "Masc.", "ja": "男性", "fr": "Masc.", "es": "Masc.", "de": "Mask."} },
+      { "pattern": "^(la|une)\\s+", "code": "F", "label": {"zh": "阴性", "en": "Fem.", "ja": "女性", "fr": "Fém.", "es": "Fem.", "de": "Fem."} },
+      { "pattern": "^l['’]\\s*", "code": "M/F", "label": {"zh": "阳性/阴性", "en": "Masc./Fem.", "ja": "男性/女性", "fr": "Masc./Fém.", "es": "Masc./Fem.", "de": "Mask./Fem."} }
+    ]
+  },
+  "dictionaries": [
+    { "id": "larousse", "label": "Larousse", "urlTemplate": "https://www.larousse.fr/dictionnaires/francais/{q}" },
+    { "id": "wordreference", "label": "WordReference", "urlTemplate": "https://www.wordreference.com/fren/{q}" },
+    { "id": "forvo", "label": "Forvo", "urlTemplate": "https://forvo.com/search/{q}/fr/" }
+  ],
+  "diacriticHint": true,
+  "promptHints": "Give nouns with their definite article and indicate gender even after elision. Use infinitives and include reflexive pronouns when appropriate. Note the auxiliary (avoir or être) in morphology. Point out liaison and elision in context. Explain agreement, object pronoun order and mood."
+}

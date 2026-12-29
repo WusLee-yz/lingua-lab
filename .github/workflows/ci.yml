@@ -1,0 +1,133 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend (Astro + Svelte + Vitest)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck (astro check & tsc)
+        run: npm run check
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build static site
+        run: npm run build
+
+  server:
+    name: Self-Hosted Server (Python 3.13 + pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: "server/uv.lock"
+
+      - name: Install Python 3.13
+        run: uv python install 3.13
+
+      - name: Install server dependencies
+        working-directory: server
+        run: uv sync --frozen
+
+      - name: Run server tests
+        working-directory: server
+        run: uv run pytest -v
+
+  pipeline:
+    name: MoEngine Local Pipeline (Python 3.13 + pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: "pipeline/uv.lock"
+
+      - name: Install Python 3.13
+        run: uv python install 3.13
+
+      - name: Install pipeline dependencies
+        working-directory: pipeline
+        run: uv sync --frozen
+
+      - name: Run pipeline tests
+        working-directory: pipeline
+        run: uv run pytest -v
+
+  docker:
+    name: Docker build and first-run smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build production Docker image
+        run: docker build -t lingualab:ci .
+
+      - name: Start with a fresh data volume
+        run: |
+          docker volume create lingualab_ci_data
+          docker run -d --name lingualab-ci -p 127.0.0.1:18080:8080 -v lingualab_ci_data:/data lingualab:ci
+
+      - name: Verify SQLite and background worker readiness
+        shell: bash
+        run: |
+          health=$(curl -fsS http://127.0.0.1:18080/api/health \
+            --retry 30 --retry-all-errors --retry-delay 1 --max-time 3)
+          jq -e '.ok == true and .db == "ok" and .worker == "ok"' <<< "$health"
+
+      - name: Verify non-root startup and token-protected setup
+        shell: bash
+        run: |
+          config=$(curl -fsS --max-time 3 http://127.0.0.1:18080/api/config)
+          jq -e '.mode == "selfhost" and .setupRequiresToken == true and (has("setupToken") | not)' <<< "$config"
+          docker exec lingualab-ci sh -c 'test "$(id -u)" -ne 0 && test -w /data && test -s /data/.setup_token'
+
+          # Check both the banner and the generated token without printing either to CI.
+          logs=$(docker logs lingualab-ci 2>&1)
+          if ! grep -Eiq 'setup[ _-]*token' <<< "$logs" ||
+             ! docker exec -i lingualab-ci grep -Ff /data/.setup_token <<< "$logs" >/dev/null; then
+            echo "::error::Startup logs did not include the setup banner and generated token"
+            exit 1
+          fi
+
+      - name: Verify Node.js and yt-dlp EJS offline
+        run: |
+          docker exec lingualab-ci sh -c 'node --version && /app/server/.venv/bin/python -c "import yt_dlp, yt_dlp_ejs"'
+
+      - name: Remove smoke test container and volume
+        if: always()
+        run: |
+          docker rm -f lingualab-ci || true
+          docker volume rm -f lingualab_ci_data

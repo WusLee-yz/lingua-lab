@@ -1,0 +1,8 @@
+name: deutschlab
+title: Deutsch Lab
+access: public
+static: dist
+build: npm ci && npm run build
+dev: npm run dev -- --port $PORT --host 127.0.0.1
+kv:
+  app_write: members

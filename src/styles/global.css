@@ -1,0 +1,542 @@
+@import "tailwindcss";
+@import "@fontsource-variable/literata/standard.css";
+@import "@fontsource-variable/literata/standard-italic.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+@import "@fontsource/ibm-plex-mono/600.css";
+@import "./tokens.css";
+
+/* Oldstyle editorial serif numerals (0-9 ONLY) via Playfair Display variable woff2 */
+@font-face {
+  font-family: 'Playfair Numerals';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 900;
+  src: url('@fontsource-variable/playfair-display/files/playfair-display-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0030-0039;
+}
+
+/* ============================================================================
+ * Hard Architectural Resets — Zero border-radius, zero box-shadow, zero grain
+ * ============================================================================ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Explicit exception: 5-6px LED status dots and Study Log matrix dots ONLY */
+.led-dot,
+.study-dot {
+  border-radius: 50% !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}
+
+@layer base {
+  .led-dot,
+  .study-dot {
+    display: inline-block;
+    flex: none;
+    width: 5px;
+    height: 5px;
+  }
+
+  .led-dot.sync-led-pulsing {
+    width: 6px;
+    height: 6px;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    overflow-x: clip;
+    background-color: var(--bg-paper);
+    color: var(--ink-primary);
+    font-family: var(--font-sans-zh);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+    color: inherit;
+    background: transparent;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
+
+  select {
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23141414' stroke-width='1.4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 10px 6px;
+    padding-right: 30px;
+  }
+
+  select:disabled {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23645F56' stroke-width='1.4'/%3E%3C/svg%3E");
+  }
+
+  .font-de,
+  [lang="de"] {
+    overflow-wrap: break-word;
+    hyphens: auto;
+  }
+
+  .font-target {
+    overflow-wrap: break-word;
+  }
+
+  ruby {
+    ruby-position: over;
+    ruby-align: center;
+  }
+
+  ruby rt {
+    font-size: 0.56em;
+    line-height: 1;
+    font-weight: 400;
+    color: var(--ink-secondary);
+    letter-spacing: 0.02em;
+  }
+
+  [dir="rtl"] {
+    direction: rtl;
+    unicode-bidi: isolate;
+  }
+}
+
+@layer components {
+  .select-compact {
+    background-position: right 6px center;
+    background-size: 8px 5px;
+    padding-right: 22px;
+  }
+}
+
+/* Mirror physical padding utilities as well as the chevron. */
+[dir="rtl"] select,
+select[dir="rtl"] {
+  background-position: left 10px center;
+  padding-left: 30px;
+  padding-right: 10px;
+}
+
+[dir="rtl"] select.select-compact,
+select.select-compact[dir="rtl"] {
+  background-position: left 6px center;
+  padding-left: 22px;
+  padding-right: 6px;
+}
+
+@media (max-width: 767px) {
+  body {
+    min-height: 100dvh;
+  }
+
+  /* Keep the last row clear of the fixed tabs, their rule and the paper strip. */
+  body:has(.mobile-tabbar) {
+    padding-bottom: calc(var(--mobile-tabbar-h) + 5px + var(--safe-bottom));
+  }
+
+  /* Full-viewport inner-scroll pages manage bottom clearance inside their list container. */
+  body:has(.vocabulary),
+  body:has(.grammar) {
+    padding-bottom: 0;
+  }
+
+  /* Outside @layer base so smaller text utilities cannot trigger iOS focus zoom. */
+  input,
+  textarea,
+  select {
+    font-size: max(16px, 1em);
+  }
+}
+
+/* ============================================================================
+ * Typography Role Utilities
+ * ============================================================================ */
+
+.font-de {
+  font-family: var(--font-serif-de);
+}
+
+.font-target {
+  font-family: var(--font-serif-de);
+}
+
+.font-target-cjk,
+.font-mono-tab.font-target-cjk,
+.font-target[data-font="serif-cjk"] {
+  font-family: var(--font-serif-cjk);
+  hyphens: none;
+}
+
+.font-target-cjk:lang(zh),
+.font-target[data-font="serif-cjk"]:lang(zh),
+[data-font="serif-cjk"]:lang(zh) :is(.proof-diff-line, .proof-caret-word) {
+  font-family: var(--font-serif-zh);
+}
+
+.font-target-cjk:lang(ko),
+.font-target[data-font="serif-cjk"]:lang(ko),
+[data-font="serif-cjk"]:lang(ko) :is(.proof-diff-line, .proof-caret-word) {
+  font-family: var(--font-serif-kr);
+}
+
+.publication-title.font-target-cjk[lang] {
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  word-break: auto-phrase;
+}
+
+.publication-title.font-target-rtl[lang] {
+  font-family: var(--font-serif-rtl);
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+@media (width < 440px) {
+  .mobile-tabbar:lang(fr) .grid-cols-5 a,
+  .mobile-tabbar:lang(de) .grid-cols-5 a {
+    font-size: clamp(10px, 2.8vw, 12px);
+    overflow-wrap: anywhere;
+  }
+}
+
+.font-target-rtl,
+.font-target[data-font="serif-rtl"] {
+  font-family: var(--font-serif-rtl);
+}
+
+.font-ui-serif,
+.font-zh-editorial {
+  font-family: var(--font-serif-zh);
+}
+
+.font-ui-serif:lang(ja) {
+  font-family: 'Playfair Numerals', var(--font-serif-cjk);
+}
+
+.font-zh-editorial:lang(ja) {
+  font-family: var(--font-serif-cjk);
+}
+
+.font-zh-ui {
+  font-family: var(--font-sans-zh);
+}
+
+.font-mono-tab {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+ * Braun Matrix M1 — Soft Line-Shaped Dot-Matrix Spoiler Mask + 120ms Shutter
+ * ============================================================================ */
+
+.m1-spoiler-wrap {
+  position: relative;
+  display: block;
+}
+
+.m1-spoiler-content {
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path var(--motion-fast) var(--ease-fast);
+  will-change: clip-path;
+}
+
+.m1-spoiler-wrap[data-revealed="true"] .m1-spoiler-content {
+  clip-path: inset(0 0 0 0);
+}
+
+.m1-spoiler-mask {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 8px;
+  padding-top: 4px;
+  pointer-events: none;
+  clip-path: inset(0 0 0 0);
+  transition: clip-path var(--motion-fast) var(--ease-fast);
+  will-change: clip-path;
+}
+
+.m1-spoiler-wrap[data-revealed="true"] .m1-spoiler-mask {
+  clip-path: inset(0 0 0 100%);
+}
+
+/* Staggered line bars with ~38% matte ink dot-matrix */
+.m1-dot-bar {
+  height: 12px;
+  background-color: var(--ink-primary);
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Ccircle cx='1' cy='1' r='1'/%3E%3C/svg%3E");
+  mask-repeat: repeat;
+  opacity: 0.38;
+}
+
+/* Keep the resting colors below the mobile active utilities in the cascade. */
+@layer components {
+  .peek-trigger {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    color: var(--ink-secondary);
+    border: 1px solid var(--rule-soft);
+    padding: 2px 7px;
+    background: transparent;
+    transition:
+      color var(--motion-mechanical) var(--ease-mechanical),
+      border-color var(--motion-mechanical) var(--ease-mechanical),
+      background-color var(--motion-mechanical) var(--ease-mechanical);
+  }
+}
+
+.peek-trigger[data-active="true"] {
+  color: var(--signal-red);
+  border-color: var(--signal-red);
+}
+
+@media (hover: hover), (min-width: 768px) {
+  .peek-trigger:hover {
+    color: var(--signal-red);
+    border-color: var(--signal-red);
+  }
+}
+
+@media (max-width: 767px) {
+  .m1-spoiler .peek-trigger {
+    position: relative;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--ease-fast);
+  }
+
+  /* Extend the 32px outlined button to a 44px tap target, including its border. */
+  .m1-spoiler .peek-trigger::after {
+    content: "";
+    position: absolute;
+    inset: -7px -1px;
+  }
+
+  .m1-spoiler:has(> .m1-spoiler-wrap:active) .peek-trigger {
+    color: var(--signal-red);
+    border-color: var(--signal-red);
+  }
+}
+
+/* Unreached queue placeholder bar (solid muted grey, distinct from M1 dots) */
+.unreached-bar {
+  height: 9px;
+  background-color: var(--rule-soft);
+}
+
+/* ============================================================================
+ * Sync Hardware LED Pulse (Strictly 1.2s restrained LED rhythm for syncing)
+ * ============================================================================ */
+
+@keyframes sync-led-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.28;
+  }
+}
+
+.sync-led-pulsing {
+  animation: sync-led-pulse 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sync-led-pulsing {
+    animation: none;
+  }
+}
+
+/* ============================================================================
+ * Editorial Cold-Start Entrance (Strictly Today initial load only)
+ * ============================================================================ */
+
+@keyframes editorial-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.editorial-cold-start {
+  animation: editorial-enter var(--motion-editorial) var(--ease-editorial) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editorial-cold-start {
+    animation: none;
+  }
+}
+
+/* ============================================================================
+ * Proofreading Caret Insertion Diff (Traditional Editorial Proofing Marks)
+ * ============================================================================ */
+
+.proof-diff-line {
+  font-family: var(--font-serif-de);
+  line-height: var(--leading-diff);
+}
+
+[data-font="serif-cjk"] .proof-diff-line,
+[data-font="serif-cjk"] .proof-caret-word {
+  font-family: var(--font-serif-cjk);
+}
+
+[data-font="serif-rtl"] .proof-diff-line,
+[data-font="serif-rtl"] .proof-caret-word {
+  font-family: var(--font-serif-rtl);
+}
+
+[dir="rtl"] .proof-diff-line {
+  direction: rtl;
+  text-align: right;
+}
+
+.proof-token-accent,
+.proof-accent-hint,
+.proof-token-wrong,
+.proof-token-correction {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.proof-token-accent {
+  color: var(--ink-primary);
+  text-decoration: underline dotted var(--ink-secondary);
+  text-underline-offset: 0.2em;
+}
+
+.proof-accent-hint {
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  font-style: italic;
+}
+
+.proof-token-wrong {
+  color: var(--signal-red);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+  margin-right: 0.25em;
+}
+
+.proof-token-correction {
+  color: var(--signal-red);
+  font-weight: 500;
+}
+
+/* Independent inline-flex slot guarantees zero collision even on long compounds */
+.proof-caret-slot {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: baseline;
+  position: relative;
+  margin: 0 0.18em;
+  max-width: calc(100% - 0.36em);
+  line-height: 1;
+}
+
+.proof-caret-word {
+  font-family: var(--font-serif-de);
+  font-size: 0.72em;
+  line-height: 1.1;
+  color: var(--signal-red);
+  text-align: center;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  transform: translateY(-0.35em);
+}
+
+.proof-caret-svg {
+  width: 9px;
+  height: 6px;
+  color: var(--signal-red);
+  transform: translateY(0.18em);
+  flex-shrink: 0;
+}
+
+/* ============================================================================
+ * Mechanical Selection & Structural Rules
+ * ============================================================================ */
+
+.list-row-selectable {
+  border-left: 3px solid transparent;
+  background-color: transparent;
+  transition:
+    background-color var(--motion-mechanical) var(--ease-mechanical),
+    border-color var(--motion-mechanical) var(--ease-mechanical);
+}
+
+.list-row-selectable:hover {
+  background-color: var(--bg-inset);
+}
+
+.list-row-selectable[data-selected="true"] {
+  background-color: var(--bg-focus);
+  border-left-color: var(--ink-primary);
+}
+
+/* Subtle custom scrollbars matching paper/ink palette */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-paper);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--rule-soft);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-secondary);
+}
