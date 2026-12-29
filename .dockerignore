@@ -3,11 +3,12 @@ node_modules
 dist
 .astro
 
-# VCS & local tooling
+# VCS, docs & local tooling
 .git
 .moe
 .DS_Store
 *.log
+docs
 
 # Local MoEngine pipeline (not part of self-hosted container)
 pipeline

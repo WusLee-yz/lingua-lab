@@ -10,6 +10,8 @@
 
 Lingua Lab 将经典德式报刊排版美学（*Zeitung* 衬线阅读版面）与刻意练习方法结合起来：**四模式精听训练**、**校对级听写 Diff**、**FSRS 间隔重复生词本**与**语境化语法挖空练习**。把你真正想学、想看的 YouTube 视频、播客、网页文章、本地音频或纯文本导入自己的私密站点，在个人电脑、VPS 或 NAS 上轻松部署。
 
+![Lingua Lab — 报刊首页视图](docs/images/today.png)
+
 ---
 
 ## ⚡ 懒人一键搭建：复制给你的 AI Agent（3 分钟搞定）
@@ -35,6 +37,10 @@ Lingua Lab 将经典德式报刊排版美学（*Zeitung* 衬线阅读版面）�
 ---
 
 ## 核心特性
+
+| 精读工作台（日语 `<ruby>` 振假名与外部词典） | 四模式精听（校对级听写 Diff） |
+| :---: | :---: |
+| ![精读工作台](docs/images/reading.png) | ![精听与听写 Diff](docs/images/listening.png) |
 
 ### 报刊级排版与多语种界面
 - **六种界面语言，动态报头** — 自托管界面支持中文（`zh`）、英语（`en`）、日语（`ja`）、法语（`fr`）、西班牙语（`es`）和德语（`de`）。报头与副标题随学习语言自动切换，导航与控制区保持母语显示（例如用中文界面学习 **日本語ラボ**、**Deutsch Lab**、**Français Lab**、**Español Lab** 或 **English Lab**）。
@@ -69,6 +75,8 @@ Lingua Lab 将经典德式报刊排版美学（*Zeitung* 衬线阅读版面）�
 ### Web `/studio` 管理台与多用户隔离
 - 在浏览器中完成 YouTube 预检、任务队列查看、一键打开成品课、失败重试、订阅管理、`cookies.txt` 上传与 AI 配置。
 - 内置 `scrypt` 认证与 HTTP-only Cookie，默认关闭开放注册（`ALLOW_REGISTRATION=false`），支持站长签发限次/限时**邀请码**。成员共享课程库，学习进度、词库和语法状态按账号严格隔离；可通过 `PUBLIC_READ` 自由切换公开只读或完全私有。
+
+![Lingua Lab — 自托管 /studio 管理台](docs/images/studio.png)
 
 ---
 

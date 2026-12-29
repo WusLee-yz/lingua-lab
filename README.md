@@ -10,6 +10,8 @@
 
 Lingua Lab pairs broadsheet editorial typography (*Zeitung*-inspired serif reading layout) with deliberate language-training mechanics: **4-mode intensive listening**, **proofreading dictation diffs**, **FSRS spaced-repetition vocabulary**, and **contextual grammar cloze drills**. Import the YouTube videos, podcasts, web articles, audio files, or texts you actually care about—and run everything on your own laptop, VPS, or NAS.
 
+![Lingua Lab — Broadsheet Front Page](docs/images/today.png)
+
 ---
 
 ## ⚡ Lazy Mode: Let Your AI Agent Set It Up (3 Minutes)
@@ -35,6 +37,10 @@ Follow AGENT_SETUP.md to build me a local Japanese N3–N2 site called 日本語
 ---
 
 ## Key Features
+
+| Intensive Reading (`<ruby>` Furigana & Dictionary Links) | Listening Studio (Proofreading Dictation Diff) |
+| :---: | :---: |
+| ![Intensive Reading Workspace](docs/images/reading.png) | ![Listening Studio Dictation Diff](docs/images/listening.png) |
 
 ### Editorial Interface & Multi-Language Design
 - **6 UI languages, dynamic masthead** — Switch interface chrome between Chinese (`zh`), English (`en`), Japanese (`ja`), French (`fr`), Spanish (`es`), and German (`de`). Default masthead and subtitle follow your target language, while navigation and controls stay in your native language (e.g., Chinese/English menus while reading **日本語ラボ**, **Deutsch Lab**, **Français Lab**, **Español Lab**, or **English Lab**).
@@ -69,6 +75,8 @@ Follow AGENT_SETUP.md to build me a local Japanese N3–N2 site called 日本語
 ### Web `/studio` Console & Multi-User Isolation
 - Inspect YouTube videos, monitor import jobs, open finished lessons directly, retry failed jobs in one click, manage subscriptions, upload `cookies.txt`, and configure providers—all from `/studio`.
 - Built-in `scrypt` authentication with HTTP-only session cookies, `ALLOW_REGISTRATION=false` by default, and owner-issued limited-use/expiring **invite codes** for study groups. Members share lessons while keeping `progress`, `vocab`, and `grammar` strictly isolated per account. Toggle `PUBLIC_READ=true` for a public read-only journal or `false` for private use.
+
+![Lingua Lab — Self-Hosted Studio Console](docs/images/studio.png)
 
 ---
 
