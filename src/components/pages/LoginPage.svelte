@@ -47,7 +47,7 @@
 
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { getUiLocale, isUiLocale, setUiLocale, subscribeUiLocale, t, UI_LOCALES } from '../../lib/i18n';
+  import { languageLabel, resolveUiLocaleFromLang, getUiLocale, isUiLocale, setUiLocale, subscribeUiLocale, t, UI_LOCALES } from '../../lib/i18n';
   import {
     BUILTIN_LANGUAGE_PROFILES, getPublication, getTargetLanguagePublication, isDefaultSiteTitle, syncUiLocaleToNativeLang,
   } from '../../lib/languages';
@@ -101,7 +101,10 @@
   const hasStarterExample = $derived(STARTER_EXAMPLE_LANGS.has(setupTargetLang.toLowerCase()));
   const setupNativeLang = $derived(setupNativeDraft ?? (siteConfig.defaultNativeLang || 'zh-CN'));
   const setupPublication = $derived(getTargetLanguagePublication(setupTargetLang, profiles));
-  const setupSiteTitle = $derived(setupTitleDraft ?? setupPublication.defaultTitle);
+  const setupSiteTitle = $derived(setupTitleDraft ?? (
+    siteConfig.siteTitle && !isDefaultSiteTitle(siteConfig.siteTitle, profiles)
+      ? siteConfig.siteTitle : setupPublication.defaultTitle
+  ));
 
   const {
     chrome, chromeLang, displayLang, displayDir, isCjkUi, isSelfHost,
@@ -269,7 +272,7 @@
     submitting = true;
     try {
       const seedExamples = Boolean(setupSeedExamples && hasStarterExample);
-      await client.setup({
+      const result = await client.setup({
         username,
         setupToken: setupToken.trim(),
         password: setupPassword,
@@ -280,7 +283,9 @@
       });
       setupToken = '';
       store.broadcastAuthChange();
-      window.location.assign(sanitizeReturnTo(effectiveReturnTo, seedExamples ? '/' : '/studio'));
+      window.location.assign(result.seedWarning
+        ? '/studio?tab=jobs&retryExamples=1&lang=' + encodeURIComponent(setupTargetLang)
+        : sanitizeReturnTo(effectiveReturnTo, seedExamples ? '/' : '/studio'));
     } catch (err) {
       errorKey = authErrorKey(err, 'setup_failed');
     } finally {
@@ -419,7 +424,7 @@
         }}
         class:font-zh-ui={isCjkUi}
         class:font-mono-tab={!isCjkUi}
-        class="select-compact h-[34px] md:h-[26px] pl-2 pr-6 border border-[var(--rule-soft)] text-[11px] bg-[var(--bg-paper)] text-[var(--ink-primary)] hover:border-[var(--ink-primary)] hover:bg-[var(--bg-inset)] transition-colors duration-[var(--motion-mechanical)] ease-linear"
+        class="select-compact h-[34px] md:h-[26px] pl-2 pr-6 text-[11px] bg-[var(--bg-paper)] text-[var(--ink-primary)] hover:border-[var(--ink-primary)] hover:bg-[var(--bg-inset)] transition-colors duration-[var(--motion-mechanical)] ease-linear"
       >
         {#each UI_LOCALES as locale (locale.code)}
           <option value={locale.code} lang={locale.htmlLang} title={locale.nativeName}>{locale.shortLabel}</option>
@@ -432,25 +437,12 @@
   <main class="flex-1 flex items-center justify-center px-4 py-8 md:py-12">
     <section
       aria-label={authenticationLabel}
-      class="min-w-0 w-full max-w-[440px] [overflow-wrap:anywhere] border border-[var(--ink-primary)] bg-[var(--bg-paper)]"
+      class="min-w-0 w-full max-w-[440px] [overflow-wrap:anywhere] bg-[var(--bg-paper)]"
     >
-      <!-- Card Masthead -->
-      <div class="px-6 py-5 bg-[var(--bg-inset)] border-b border-[var(--ink-primary)]">
-        <p class="font-mono-tab text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-          {#if checkingAuth}
-            {authenticationLabel}
-          {:else if siteConfig.mode !== 'selfhost'}
-            MOENGINE HOSTED MODE
-          {:else if auth.canWrite}
-            {local('当前账号', 'Active account', '現在のアカウント', 'Compte actif', 'Cuenta activa', 'Aktives Konto')}
-          {:else if activeMode === 'setup'}
-            {chrome.sections.setupKicker}
-          {:else if activeMode === 'register'}
-            {t('auth.member', uiLocale)} · {t('auth.register', uiLocale)}
-          {:else}
-            SELF-HOSTED · {t('auth.login', uiLocale)}
-          {/if}
-        </p>
+      <div class="pb-4 border-b border-[var(--ink-primary)]">
+        {#if siteConfig.mode !== 'selfhost' && !checkingAuth}
+          <p class="font-mono-tab text-[11px] text-[var(--ink-secondary)]">MOENGINE HOSTED MODE</p>
+        {/if}
         <h1
           lang={checkingAuth ? displayLang : isSelfHost ? chromeLang : undefined}
           dir={checkingAuth ? displayDir : undefined}
@@ -473,27 +465,10 @@
             {t('auth.login', uiLocale)}
           {/if}
         </h1>
-        {#if siteConfig.mode === 'selfhost' && !auth.canWrite && (snap.initialized || auth.checked)}
+        {#if isSelfHost && !auth.canWrite && !checkingAuth && activeMode === 'register' && !siteConfig.allowRegistration}
           <p class="text-[13px] text-[var(--ink-secondary)] mt-1.5 leading-relaxed">
-            {#if activeMode === 'setup'}
-              {local(
-                '创建站长账号，并选择站点的默认学习语言和母语。',
-                'Create the owner account and choose the default languages for your site.',
-                '管理者アカウントを作成し、学習言語と母語の初期値を選択します。',
-                'Créez le compte propriétaire et choisissez les langues par défaut du site.',
-                'Crea la cuenta de propietario y elige los idiomas predeterminados del sitio.',
-                'Erstelle das Inhaberkonto und wähle die Standardsprachen für deine Website.',
-              )}
-            {:else if activeMode === 'register'}
-              {siteConfig.allowRegistration
-                ? local('创建个人学习账号以同步进度、生词本与语法记录。', 'Create a personal account to sync study progress, vocabulary, and grammar.',
-                  'アカウントを作成すると、学習の進捗、単語帳、文法の記録を同期できます。', 'Créez un compte pour synchroniser vos progrès, votre lexique et vos notes de grammaire.', 'Crea una cuenta para sincronizar tu progreso, vocabulario y gramática.', 'Erstelle ein Konto, um Lernfortschritt, Wortschatz und Grammatik zu synchronisieren.')
-                : local('输入站长提供的邀请码以注册学习账号。', 'Enter an invite code from the site owner to create your account.',
-                  '管理者から受け取った招待コードを入力してください。', 'Saisissez le code d’invitation fourni par le propriétaire du site.', 'Introduce el código de invitación del propietario del sitio.', 'Gib den Einladungscode des Website-Inhabers ein.')}
-            {:else}
-              {local('登录以跨设备同步学习进度、FSRS 词库与语法状态。', 'Sign in to sync your learning progress, FSRS vocabulary, and grammar state.',
-                  'ログインすると、学習の進捗、FSRS 単語帳、文法の記録を端末間で同期できます。', 'Connectez-vous pour synchroniser vos progrès, votre lexique FSRS et votre grammaire sur tous vos appareils.', 'Inicia sesión para sincronizar tu progreso, vocabulario FSRS y gramática entre dispositivos.', 'Melde dich an, um Lernfortschritt, FSRS-Wortschatz und Grammatik auf allen Geräten zu synchronisieren.')}
-            {/if}
+            {local('输入站长提供的邀请码。', 'Enter your invitation code.', '招待コードを入力してください。',
+              'Saisissez votre code d’invitation.', 'Introduce tu código de invitación.', 'Gib deinen Einladungscode ein.')}
           </p>
         {/if}
       </div>
@@ -507,7 +482,7 @@
         </div>
 
       {:else if siteConfig.mode !== 'selfhost'}
-        <div class="px-6 py-6 space-y-5">
+        <div class="py-6 space-y-5">
           <p class="text-[14px] leading-relaxed text-[var(--ink-primary)]">
             {local(
               '当前部署运行在托管 / 预览模式下，未启用自托管账户系统。请使用 MoEngine 账户登录以同步个人学习进度。',
@@ -535,7 +510,7 @@
         </div>
 
       {:else if auth.canWrite}
-        <div class="px-6 py-6 space-y-5">
+        <div class="py-6 space-y-5">
           <div class="border border-[var(--ink-primary)] bg-[var(--bg-focus)] px-4 py-3.5">
             <div class="flex items-center gap-2">
               <span class="led-dot bg-[var(--ink-primary)]"></span>
@@ -589,7 +564,7 @@
               role="tab"
               aria-selected={activeMode === 'login'}
               onclick={() => switchMode('login')}
-              class="min-h-[42px] font-mono-tab text-[12px] uppercase tracking-[0.08em] border-r border-[var(--ink-primary)] transition-colors duration-[var(--motion-mechanical)] ease-linear"
+              class="min-h-[42px] font-mono-tab text-[12px] uppercase tracking-[0.08em] transition-colors duration-[var(--motion-mechanical)] ease-linear"
               class:bg-[var(--ink-primary)]={activeMode === 'login'}
               class:text-[var(--bg-paper)]={activeMode === 'login'}
               class:text-[var(--ink-secondary)]={activeMode !== 'login'}
@@ -615,7 +590,7 @@
           </div>
         {/if}
 
-        <div class="px-6 py-6">
+        <div class="py-6">
           {#if signedOut}
             <div role="status" class="mb-4 border border-[var(--ink-primary)] bg-[var(--bg-inset)] px-3.5 py-2.5 text-[13px] text-[var(--ink-primary)]">
               {local('已退出登录。', 'Signed out.', 'ログアウトしました。', 'Déconnexion réussie.', 'Sesión cerrada.', 'Abgemeldet.')}
@@ -645,7 +620,7 @@
                   >
                     {#each profiles as profile (profile.code)}
                       <option value={profile.code}>
-                        {profile.name} · {profile.nativeName} ({profile.code})
+                        {languageLabel(profile, uiLocale)}
                       </option>
                     {/each}
                   </select>
@@ -670,13 +645,10 @@
                         type="button"
                         onclick={() => changeSetupNative(code)}
                         aria-pressed={setupNativeLang === code}
-                        class="font-mono-tab text-[11px] px-2 py-0.5 border transition-colors duration-[var(--motion-mechanical)] ease-linear"
+                        class="font-mono-tab text-[12px] min-h-[36px] px-2 transition-colors duration-[var(--motion-mechanical)] ease-linear"
                         class:bg-[var(--ink-primary)]={setupNativeLang === code}
                         class:text-[var(--bg-paper)]={setupNativeLang === code}
-                        class:border-[var(--ink-primary)]={setupNativeLang === code}
-                        class:border-[var(--rule-soft)]={setupNativeLang !== code}
                         class:text-[var(--ink-secondary)]={setupNativeLang !== code}
-                        class:hover:border-[var(--ink-primary)]={setupNativeLang !== code}
                       >
                         {code}
                       </button>
@@ -708,7 +680,7 @@
                   <output
                     id="setup-subtitle"
                     lang={setupTargetLang}
-                    class="inline-block border border-[var(--rule-soft)] bg-[var(--bg-inset)] px-3 py-1.5 text-[13px] font-semibold tracking-wide"
+                    class="inline-block py-1 text-[13px] font-semibold tracking-wide"
                   >{setupPublication.subtitle}</output>
                 </div>
                 {#if hasStarterExample}
@@ -716,7 +688,7 @@
                     <input id="setup-seed-examples" name="seedExamples" type="checkbox" bind:checked={setupSeedExamples} class="mt-0.5 accent-[var(--ink-primary)]" />
                     <span>
                       <span class="block font-medium text-[var(--ink-primary)]">{t('auth.seedExamples', uiLocale)}</span>
-                      <span class="block text-[12px] text-[var(--ink-secondary)] mt-0.5">{t('auth.seedExamplesHint', uiLocale)}</span>
+                      <span class="block text-[12px] text-[var(--ink-secondary)] mt-0.5">{t(setupSeedExamples && !resolveUiLocaleFromLang(setupNativeLang) ? 'auth.starterFallback' : 'auth.seedExamplesHint', uiLocale)}</span>
                     </span>
                   </label>
                 {/if}
@@ -739,8 +711,16 @@
                     class="auth-field w-full min-h-[42px] px-3 text-[16px] md:text-[14px]"
                   />
                   <p id="setup-token-help" class="mt-1.5 text-[12px] leading-relaxed text-[var(--ink-secondary)]">
-                    <span class="block">{local('本地', 'Local', 'ローカル', 'En local', 'Local', 'Lokal')} · <code>cat .local-*-data/.setup_token</code></span>
-                    <span class="block">Docker · <code>docker compose logs lingualab</code></span>
+                    <span class="block">{local(
+                      '如果由编程助手搭建，请按助手给出的方法查看令牌。',
+                      'If a coding assistant set up the site, follow its instructions to find the token.',
+                      'コーディングアシスタントで設定した場合は、その案内に従ってトークンを確認してください。',
+                      'Si un assistant de programmation a installé le site, suivez ses indications pour trouver le jeton.',
+                      'Si un asistente de programación instaló el sitio, sigue sus instrucciones para encontrar el token.',
+                      'Wenn ein Programmierassistent die Website eingerichtet hat, folge seinen Hinweisen zum Token.',
+                    )}</span>
+                    <span class="block">{local('本机默认', 'Local default', 'ローカルの既定値', 'Par défaut en local', 'Ruta local predeterminada', 'Lokaler Standardpfad')} · <code>cat data/.setup_token</code></span>
+                    <span class="block">Docker · <code>docker compose exec -T lingualab cat /data/.setup_token</code></span>
                   </p>
                 </div>
                 <div>
@@ -798,7 +778,7 @@
               <button
                 type="submit"
                 disabled={submitting}
-                class="w-full min-h-[44px] mt-2 bg-[var(--ink-primary)] text-[var(--bg-paper)] hover:bg-[var(--signal-red)] disabled:bg-[var(--ink-secondary)] font-mono-tab text-[12px] uppercase tracking-[0.1em] transition-colors duration-[var(--motion-mechanical)] ease-linear"
+                class="w-full min-h-[44px] mt-2 bg-[var(--ink-primary)] text-[var(--bg-paper)] enabled:hover:bg-[var(--signal-red)] disabled:bg-[var(--bg-focus)] disabled:text-[var(--ink-primary)] disabled:cursor-not-allowed font-mono-tab text-[12px] uppercase tracking-[0.1em] transition-colors duration-[var(--motion-mechanical)] ease-linear"
               >
                 {submitting ? t('auth.creatingAccount', uiLocale) : t('auth.setup', uiLocale)}
               </button>
@@ -841,7 +821,7 @@
               <button
                 type="submit"
                 disabled={submitting}
-                class="w-full min-h-[44px] mt-2 bg-[var(--ink-primary)] text-[var(--bg-paper)] hover:bg-[var(--signal-red)] disabled:bg-[var(--ink-secondary)] font-mono-tab text-[12px] uppercase tracking-[0.1em] transition-colors duration-[var(--motion-mechanical)] ease-linear"
+                class="w-full min-h-[44px] mt-2 bg-[var(--ink-primary)] text-[var(--bg-paper)] enabled:hover:bg-[var(--signal-red)] disabled:bg-[var(--bg-focus)] disabled:text-[var(--ink-primary)] disabled:cursor-not-allowed font-mono-tab text-[12px] uppercase tracking-[0.1em] transition-colors duration-[var(--motion-mechanical)] ease-linear"
               >
                 {submitting ? t('auth.signingIn', uiLocale) : t('auth.login', uiLocale)}
               </button>
@@ -929,7 +909,7 @@
               <button
                 type="submit"
                 disabled={submitting}
-                class="w-full min-h-[44px] mt-2 bg-[var(--ink-primary)] text-[var(--bg-paper)] hover:bg-[var(--signal-red)] disabled:bg-[var(--ink-secondary)] font-mono-tab text-[12px] uppercase tracking-[0.1em] transition-colors duration-[var(--motion-mechanical)] ease-linear"
+                class="w-full min-h-[44px] mt-2 bg-[var(--ink-primary)] text-[var(--bg-paper)] enabled:hover:bg-[var(--signal-red)] disabled:bg-[var(--bg-focus)] disabled:text-[var(--ink-primary)] disabled:cursor-not-allowed font-mono-tab text-[12px] uppercase tracking-[0.1em] transition-colors duration-[var(--motion-mechanical)] ease-linear"
               >
                 {submitting ? t('auth.creatingAccount', uiLocale) : t('auth.register', uiLocale)}
               </button>
@@ -938,15 +918,6 @@
         </div>
       {/if}
 
-      <!-- Footer strip -->
-      <div class="px-6 py-3 border-t border-[var(--rule-soft)] bg-[var(--bg-inset)] flex items-center justify-between text-[11px] font-mono-tab text-[var(--ink-secondary)]">
-        <a href="/" class="hover:text-[var(--ink-primary)] hover:underline underline-offset-4 transition-colors duration-[var(--motion-mechanical)] ease-linear">
-          ← {local('返回首页', 'Back to site', 'ホームに戻る', 'Retour au site', 'Volver al sitio', 'Zur Startseite')}
-        </a>
-        <span class="uppercase tracking-[0.08em]">
-          {siteConfig.mode === 'selfhost' ? 'SELF-HOSTED' : siteConfig.mode.toUpperCase()}
-        </span>
-      </div>
     </section>
   </main>
 </div>
@@ -971,7 +942,8 @@
 
   .auth-field {
     background-color: var(--bg-focus);
-    border: 1px solid var(--rule-soft);
+    border: 0;
+    border-bottom: 1px solid var(--rule-soft);
     color: var(--ink-primary);
     transition: border-color var(--motion-mechanical) var(--ease-mechanical);
   }
@@ -988,7 +960,7 @@
   }
 
   .auth-field:focus {
-    outline: none;
-    border-color: var(--ink-primary);
+    outline: 2px solid var(--ink-primary);
+    outline-offset: 1px;
   }
 </style>

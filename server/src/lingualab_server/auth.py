@@ -13,7 +13,7 @@ from time import monotonic
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import Field, field_validator
 
-from .db import atomic_write, default_publication_identity, enabled, now, settings, update_settings
+from .db import is_default_site_title, atomic_write, default_publication_identity, enabled, now, settings, update_settings
 from .profiles import Code, StrictModel, Text, load_profiles
 
 COOKIE = "lingualab_session"
@@ -104,7 +104,9 @@ def bootstrap(db):
                     token = secrets.token_urlsafe(24)
                     atomic_write(db.setup_token, token.encode())
                 db.setup_token.chmod(0o600)
-            logging.getLogger(__name__).warning("LinguaLab first-owner setup token: %s", token)
+                logging.getLogger(__name__).warning("Read the first-owner setup token from DATA_DIR/.setup_token.")
+            else:
+                logging.getLogger(__name__).info("First-owner setup uses the configured SETUP_TOKEN.")
             return token
     db.setup_token.unlink(missing_ok=True)
     return None
@@ -223,12 +225,17 @@ def setup(data: Setup, request: Request, response: Response, db=Depends(database
         if not expected or not hmac.compare_digest(data.setupToken.encode(), expected.encode()):
             raise HTTPException(403, "invalid_setup_token")
         data.check_password()
-        lang = data.defaultTargetLang or settings(con)["defaultTargetLang"]
+        cfg = settings(con)
+        lang = data.defaultTargetLang or cfg["defaultTargetLang"]
     profiles = load_profiles(db)
     profile = profiles.get(lang)
     if not profile:
         raise HTTPException(400, "unknown_profile")
     publication = default_publication_identity(lang, profiles)
+    level = cfg["defaultLevel"] if lang == cfg["defaultTargetLang"] and cfg["defaultLevel"] in profile.levels else profile.defaultLevel
+    title = cfg["siteTitle"]
+    if is_default_site_title(title, profiles):
+        title = publication["defaultTitle"]
     digest = hash_password(data.password)
     with db.connect(write=True) as con:
         if not needs_setup(con):
@@ -237,8 +244,8 @@ def setup(data: Setup, request: Request, response: Response, db=Depends(database
         updates = data.model_dump(include={"defaultTargetLang", "defaultNativeLang"}, exclude_none=True)
         update_settings(con, {
             **updates,
-            "defaultLevel": profile.defaultLevel,
-            "siteTitle": data.siteTitle or publication["defaultTitle"],
+            "defaultLevel": level,
+            "siteTitle": data.siteTitle or title,
             "siteSubtitle": publication["subtitle"],
         })
         result = login_user(con, request, response, user)
@@ -246,11 +253,14 @@ def setup(data: Setup, request: Request, response: Response, db=Depends(database
     db.setup_token.unlink(missing_ok=True)
     if data.seedExamples:
         # examples depends on kv, which imports the authentication dependencies above.
-        from .examples import SUPPORTED_EXAMPLE_LANGS, seed_examples
+        from .examples import seed_examples
 
-        result["seededExamples"] = (
-            seed_examples(db, languages=[lang]) if lang in SUPPORTED_EXAMPLE_LANGS else []
-        )
+        try:
+            result["seededExamples"] = seed_examples(db, languages=[lang])
+        except Exception as exc:
+            # Owner and session are committed. Keep the login cookie and allow a Studio retry.
+            logging.getLogger(__name__).warning("Starter lessons failed after setup (%s).", type(exc).__name__)
+            result.update(seededExamples=[], seedWarning="seed_examples_failed")
     return result
 
 

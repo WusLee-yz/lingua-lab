@@ -63,7 +63,7 @@
         { key: '- / =', desc: shortcut('shortcuts.speed', '减慢 / 加快播放倍速一档（0.75x – 1.25x）') },
         { key: 'L / S', desc: shortcut('shortcuts.loop', '单句循环开关 / 收藏当前句 ★') },
         { key: '1 – 4', desc: shortcut('shortcuts.modes', '切换 LISTEN / DICTATE / SHADOW / RETELL') },
-        { key: 'Tab / Enter', desc: shortcut('shortcuts.dictation', '听写输入态：Tab 重听当前句 · Enter 提交校验 / 进下一句') },
+        { key: 'Ctrl+Enter / Enter', desc: shortcut('shortcuts.dictation', '听写输入态：Ctrl+Enter 重听当前句 · Enter 提交校验 / 进下一句') },
         { key: 'Alt + H', desc: shortcut('shortcuts.analysis', '听写输入态偷看解析（不拦截 Option/Alt + a/o/u/s）') },
       ],
     },
@@ -190,7 +190,7 @@
           type="button"
           disabled={exporting}
           onclick={handleExportJson}
-          class="font-zh-ui text-[12px] font-medium px-3.5 py-1.5 bg-[var(--ink-primary)] text-[var(--bg-paper)] hover:bg-[var(--ink-secondary)] disabled:bg-[var(--ink-secondary)] transition-colors duration-[var(--motion-mechanical)] ease-linear"
+          class="font-zh-ui text-[12px] font-medium px-3.5 py-1.5 bg-[var(--ink-primary)] text-[var(--bg-paper)] enabled:hover:bg-[var(--signal-red)] disabled:bg-[var(--bg-focus)] disabled:text-[var(--ink-primary)] disabled:cursor-not-allowed transition-colors duration-[var(--motion-mechanical)] ease-linear"
         >
           {t(exporting ? 'shortcuts.exporting' : 'shortcuts.export', uiLocale)}
         </button>

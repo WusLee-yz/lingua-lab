@@ -27,10 +27,25 @@ describe('interface locale resolution and preferences', () => {
       expect(isUiLocale(code + '-XX')).toBe(false);
       expect(resolveUiLocaleFromLang(` ${code.toUpperCase()}-XX `)).toBe(code);
     }
-    for (const lang of ['ko', 'it-IT', '', null, undefined]) {
+    for (const lang of ['ko', 'it-IT', 'eng', 'fry', 'esoteric', '', null, undefined]) {
       expect(isUiLocale(lang)).toBe(false);
       expect(resolveUiLocaleFromLang(lang)).toBeNull();
     }
+  });
+
+  it('does not overwrite a chosen interface when changing explanation language', async () => {
+    vi.resetModules();
+    const storage = { getItem: () => null, setItem: vi.fn() };
+    vi.stubGlobal('localStorage', storage);
+    const { setUiLocale, getUiLocale, languageLabel } = await import('../src/lib/i18n');
+    const { syncUiLocaleToNativeLang } = await import('../src/lib/languages');
+    syncUiLocaleToNativeLang('fr-CA');
+    expect(getUiLocale()).toBe('fr');
+    expect(storage.setItem).not.toHaveBeenCalled();
+    setUiLocale('ja');
+    syncUiLocaleToNativeLang('en-US');
+    expect(getUiLocale()).toBe('ja');
+    expect(languageLabel({ name: 'English', nativeName: 'English', code: 'en' }, 'en')).toBe('English');
   });
 
   it('prefers site defaults over browser language and preserves an explicit choice through reconfiguration', async () => {

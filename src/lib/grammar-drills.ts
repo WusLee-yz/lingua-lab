@@ -1,4 +1,25 @@
-import type { DictationGrammarErrorRef, GrammarOccurrence, LessonContent } from './types';
+import type { DictationGrammarErrorRef, GrammarOccurrence, LanguageProfile, LessonContent } from './types';
+
+/** Reading occurrences may contain a whole article. Prefer the annotated
+ * passage, then a whole token elsewhere when an older highlight is missing. */
+export function clozeIndex(
+  sentence: string, target: string, highlight: string, segmentation: LanguageProfile['wordSegmentation'],
+): number {
+  if (!target) return -1;
+  const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const span = highlight?.trim();
+  const start = span ? sentence.search(new RegExp(escape(span), 'iu')) : -1;
+  const wholeWords = segmentation === 'whitespace';
+  const left = wholeWords && /^[\p{L}\p{M}\p{N}_]/u.test(target) ? String.raw`(?<![\p{L}\p{M}\p{N}_])` : '';
+  const right = wholeWords && /[\p{L}\p{M}\p{N}_]$/u.test(target) ? String.raw`(?![\p{L}\p{M}\p{N}_])` : '';
+  const pattern = new RegExp(left + escape(target) + right, 'giu');
+  let first = -1;
+  for (const match of sentence.matchAll(pattern)) {
+    if (first < 0) first = match.index;
+    if (start < 0 || (match.index >= start && match.index + target.length <= start + span.length)) return match.index;
+  }
+  return first;
+}
 
 type DrillSource = GrammarOccurrence & { mistake: boolean };
 

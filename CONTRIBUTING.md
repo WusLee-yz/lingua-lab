@@ -126,7 +126,7 @@ npm run build
 
 cd server
 uv sync
-DATA_DIR=./data STATIC_DIR=../dist PROFILES_DIR=../profiles uv run lingualab-server
+HOST=127.0.0.1 PUBLIC_READ=false DATA_DIR=./data STATIC_DIR=../dist PROFILES_DIR=../profiles uv run lingualab-server
 ```
 
 You can also create a `.env` file or export `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, etc. before running `uv run lingualab-server`.
@@ -140,6 +140,8 @@ uv run dvl-pipeline --help
 ```
 
 See [pipeline/README.md](pipeline/README.md) for MoEngine pipeline usage.
+
+For the self-hosted server, manage starter lessons in **Studio → Jobs**. For legacy MoEngine demos, use Node 24 and a disposable test account. Preview with `scripts/seed-example.sh --app APP --user USER` or `scripts/clear-example.sh --app APP --user USER`. Both commands refuse to change any collection that differs from the bundled sample. Pause other writers before adding `--apply`. The scripts print the path to a private temporary backup. The CLI cannot update multiple keys atomically.
 
 ---
 
@@ -164,6 +166,8 @@ docker build -t lingualab:dev .
 ---
 
 ## 5. Pull Request Guidelines
+
+To check staged changes for secrets, run `pre-commit install` from the repository root after installing [pre-commit](https://pre-commit.com/). This enables the pinned Gitleaks hook in your local checkout. With the Gitleaks binary installed, run `gitleaks git --pre-commit --redact --staged` for a one-time check.
 
 - **Keep changes focused**: Prefer small, self-contained PRs with a clear description of the problem and solution.
 - **Preserve Schema v1 compatibility**: Never break reading legacy MoEngine German KV records (`textDe`, `translationZh`, `meaningZh`, `youtubeId` without `media`, omitted `targetLang`/`nativeLang`). Refer to [SCHEMA.md](SCHEMA.md).

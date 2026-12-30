@@ -282,6 +282,27 @@ describe('local-first sync', () => {
     expect(dirtyKeys()).toEqual([]);
   });
 
+  it('keeps a newer mark-unread edit when another device advances the progress version', async () => {
+    const { store, userKv: { remote, set } } = fixture();
+    const read: ProgressState = {
+      ...createEmptyProgressState(), updatedAt: earlier,
+      lessons: { 'R-001': { lessonId: 'R-001', type: 'reading', completed: true, completedAt: earlier, updatedAt: earlier } },
+    };
+    remote.set(STATE_PROGRESS, entry(STATE_PROGRESS, read));
+    await store.bootstrap();
+    remote.set(STATE_PROGRESS, entry(STATE_PROGRESS, withDay(read, '2026-12-17', { l: true }), 'v2'));
+    const unread = { lessonId: 'R-001', type: 'reading' as const, completed: false, updatedAt: now };
+    store.updateProgress(state => ({ ...state, lessons: { 'R-001': unread } }));
+    await store.flushAll();
+
+    expect(set.mock.calls.map(call => call[2])).toEqual([{ ifVersion: 'v1' }, { ifVersion: 'v2' }]);
+    const merged = store.getSnapshot().progress;
+    expect(merged.lessons['R-001']).toEqual(unread);
+    expect(merged.studyLog['2026-12-17'].l).toBe(true);
+    expect(remote.get(STATE_PROGRESS)?.value).toEqual(merged);
+    expect(mergeProgressState(merged, read).lessons['R-001']).toEqual(unread);
+  });
+
   it('uses create-only PUTs when no version is known or a key disappeared after a conflict', async () => {
     const { store, userKv: { set, remote } } = fixture();
     remote.delete(STATE_VOCAB);

@@ -103,7 +103,7 @@ def test_build_analyzer_rejects_missing_model_and_dispatches_all_providers():
     assert isinstance(
         build_analyzer({
             "llmProvider": "gemini", "llmBaseUrl": "https://generativelanguage.googleapis.com/v1beta",
-            "llmApiKey": "AIzaSyTestKey1234567890", "llmModel": "my-gemini-model", "hasLlmConfigured": True,
+            "llmApiKey": "dummy", "llmModel": "my-gemini-model", "hasLlmConfigured": True,
         }),
         GeminiAnalyzer,
     )

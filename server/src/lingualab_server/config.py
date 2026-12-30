@@ -24,7 +24,7 @@ def profiles_dir() -> Path:
 
 
 def host() -> str:
-    return os.getenv("HOST", "0.0.0.0")
+    return os.getenv("HOST", "127.0.0.1")
 
 
 def port() -> int:

@@ -38,12 +38,23 @@ export function isAltHCombo(e: KeyboardEvent): boolean {
     && e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'KeyH' || e.key.toLowerCase() === 'h');
 }
 
+/** Leave Tab navigation, Shift+Enter line breaks and IME confirmation to the editor. */
+export function dictationAction(e: KeyboardEvent): 'replay' | 'submit' | null {
+  if (e.key !== 'Enter' || e.isComposing || e.defaultPrevented || e.altKey || e.metaKey || e.shiftKey) return null;
+  return e.ctrlKey ? 'replay' : 'submit';
+}
+
 /**
  * Helper to check if a single-key shortcut should fire (not in input, no modifiers).
  */
 export function canFireSingleKey(e: KeyboardEvent): boolean {
   if (e.isComposing || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return false;
-  return !isEditableElement(e.target) && !e.composedPath().some(isEditableElement);
+  const activation = e.key === ' ' || e.key === 'Enter';
+  const reserved = (target: EventTarget | null) => isEditableElement(target) || (
+    activation && typeof HTMLElement !== 'undefined' && target instanceof HTMLElement
+    && (target.tagName === 'BUTTON' || target.tagName === 'A' || target.tagName === 'SUMMARY')
+  );
+  return !reserved(e.target) && !e.composedPath().some(reserved);
 }
 
 /**

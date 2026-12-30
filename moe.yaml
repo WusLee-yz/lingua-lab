@@ -1,5 +1,5 @@
-name: deutschlab
-title: Deutsch Lab
+name: lingualab
+title: Lingua Lab
 access: public
 static: dist
 build: npm ci && npm run build

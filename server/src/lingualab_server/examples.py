@@ -1,19 +1,16 @@
-"""Copyright-free original starter lessons for all 5 built-in languages plus a synthesized WAV listening lesson."""
+"""Original starter lessons with bundled English speech and localized notes."""
 from __future__ import annotations
 
-import math
-import struct
+import json
+import sqlite3
 import wave
 from pathlib import Path
-from typing import Any
 
-from . import kv
-from .db import Database, atomic_write, now
+from .db import Database, atomic_write, settings
 from .models import (
     AnalysisGrammarNote,
     AnalysisVocab,
     Collocation,
-    GrammarRulesStore,
     ListeningAnalysis,
     ListeningSegmentAnalysis,
     MediaSource,
@@ -24,12 +21,11 @@ from .models import (
     TranscriptUnit,
 )
 from .processor import (
-    GRAMMAR_KEY,
-    delete_lesson,
-    publish_listening,
-    publish_reading,
+    delete_lessons_in_tx,
+    publish_listening_in_tx,
+    publish_reading_in_tx,
     read_content_index,
-    read_grammar_store,
+    unlink_unused_media,
 )
 from .profiles import load_profiles
 
@@ -37,49 +33,23 @@ SUPPORTED_EXAMPLE_LANGS = ("de", "en", "ja", "fr", "es")
 EXAMPLE_AUDIO_FILENAME = "starter_en_morning_reading.wav"
 
 
-def synthesize_example_wav(path: Path, segment_bounds: list[tuple[float, float]]) -> float:
-    """Synthesize a small, valid 8kHz 16-bit mono WAV clip with gentle segment chimes."""
-    sample_rate = 8000
-    duration = max((end for _, end in segment_bounds), default=9.0)
-    total_frames = int(round(duration * sample_rate))
-    # Gentle musical tones (C4, E4, G4) for each segment so playback aligns clearly.
-    freqs = [261.63, 329.63, 392.00, 440.00]
-    samples = bytearray(total_frames * 2)
-
-    for seg_idx, (start_s, end_s) in enumerate(segment_bounds):
-        f1 = freqs[seg_idx % len(freqs)]
-        f2 = f1 * 1.25
-        i_start = max(0, int(start_s * sample_rate))
-        i_end = min(total_frames, int(end_s * sample_rate))
-        seg_len = max(1, i_end - i_start)
-        fade = min(int(0.15 * sample_rate), seg_len // 4)
-        for i in range(i_start, i_end):
-            local = i - i_start
-            t = local / sample_rate
-            env = 1.0
-            if fade > 0 and local < fade:
-                env = local / fade
-            elif fade > 0 and (i_end - i) < fade:
-                env = (i_end - i) / fade
-            # Soft pulse every 0.75s to simulate speech cadence gently.
-            cadence = 0.55 + 0.45 * math.sin(2.0 * math.pi * 1.33 * t)
-            val = env * cadence * 0.22 * (
-                0.7 * math.sin(2.0 * math.pi * f1 * t)
-                + 0.3 * math.sin(2.0 * math.pi * f2 * t)
-            )
-            pcm = max(-32767, min(32767, int(val * 32767)))
-            struct.pack_into("<h", samples, i * 2, pcm)
-
-    import io
-
-    buf = io.BytesIO()
-    with wave.open(buf, "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(sample_rate)
-        wf.writeframes(bytes(samples))
-    atomic_write(path, buf.getvalue())
-    return round(total_frames / float(sample_rate), 3)
+def _localize(passage: ReadingAnalysis | ListeningSegmentAnalysis, key: str,
+              locale: str, catalog: dict[str, dict[str, str]]) -> None:
+    """The original lessons include Chinese notes. Keep examples offline in all six locales."""
+    if locale == "zh":
+        return
+    passage.translation = catalog[key][locale]
+    for word in passage.vocab:
+        word.meaning = catalog[word.lemma][locale]
+        for pair in word.collocations or []:
+            pair.native = catalog[pair.target][locale]
+    for note in passage.grammarNotes:
+        note.explanation = catalog[note.clozeTarget][locale]
+        note.clozeHint = None  # The original hints are in Chinese and may reveal the answer.
+        if note.newRule:
+            note.newRule.summary = note.explanation
+            note.newRule.points = [note.highlightSpan]
+            note.newRule.pitfalls = []
 
 
 def _reading_examples() -> dict[str, tuple[RawReadingSource, ReadingAnalysis]]:
@@ -540,22 +510,22 @@ def _reading_examples() -> dict[str, tuple[RawReadingSource, ReadingAnalysis]]:
     }
 
 
-def _seed_en_listening(db: Database, profile) -> str:
-    audio_path = db.media / EXAMPLE_AUDIO_FILENAME
-    bounds = [(0.0, 3.0), (3.0, 6.0), (6.0, 9.0)]
-    duration = synthesize_example_wav(audio_path, bounds)
+def _seed_en_listening(con: sqlite3.Connection, db: Database, profile, locale: str, translations: dict) -> str:
+    bundled = Path(__file__).with_name(EXAMPLE_AUDIO_FILENAME)
+    with wave.open(str(bundled), "rb") as stream:
+        duration = stream.getnframes() / stream.getframerate()
 
     units = [
         TranscriptUnit(
-            unit_id="u001", start_sec=0.0, end_sec=3.0,
+            unit_id="u001", start_sec=0.0, end_sec=5.8,
             text="Setting aside ten quiet minutes each morning can transform your reading habit.",
         ),
         TranscriptUnit(
-            unit_id="u002", start_sec=3.0, end_sec=6.0,
-            text="Instead of chasing long chapters, focus on one short passage and replay it aloud.",
+            unit_id="u002", start_sec=5.8, end_sec=12.6,
+            text="Instead of chasing long chapters, focus on one short passage and read it aloud.",
         ),
         TranscriptUnit(
-            unit_id="u003", start_sec=6.0, end_sec=9.0,
+            unit_id="u003", start_sec=12.6, end_sec=duration,
             text="Over a few weeks, familiar phrases begin to surface naturally in conversation.",
         ),
     ]
@@ -619,8 +589,8 @@ def _seed_en_listening(db: Database, profile) -> str:
             ListeningSegmentAnalysis(
                 unit_ids=["u002"],
                 text=units[1].text,
-                translation="与其追逐冗长的章节，不如专注一段短文并大声跟读重听。",
-                skeletonWords=["Instead", "chasing", "short", "passage", "replay", "aloud"],
+                translation="与其追逐冗长的章节，不如专注一段短文并大声朗读。",
+                skeletonWords=["Instead", "chasing", "short", "passage", "read", "aloud"],
                 vocab=[
                     AnalysisVocab(
                         id="passage",
@@ -654,81 +624,62 @@ def _seed_en_listening(db: Database, profile) -> str:
             ),
         ],
     )
-    lesson = publish_listening(db, source, units, analysis, profile, is_example=True)
+    source.native_lang = "zh-CN" if locale == "zh" else locale
+    for segment in analysis.segments:
+        _localize(segment, segment.unit_ids[0], locale, translations)
+    lesson = publish_listening_in_tx(con, source, units, analysis, profile, is_example=True)
+    # Write the bundled file only after validation. A failed write rolls back the batch.
+    atomic_write(db.media / EXAMPLE_AUDIO_FILENAME, bundled.read_bytes())
     return lesson.id
 
 
 def seed_examples(db: Database, languages: list[str] | None = None) -> list[str]:
-    """Seed original starter reading lessons (and synthesized WAV English listening lesson).
+    """Seed original starter reading lessons (and narrated English listening lesson).
 
     Idempotent: skips any (type, targetLang) that already has an example lesson.
     Returns the list of newly created lesson IDs.
     """
-    profiles = load_profiles(db)
-    requested = list(SUPPORTED_EXAMPLE_LANGS) if not languages else [
+    requested = list(SUPPORTED_EXAMPLE_LANGS) if languages is None else [
         lang for lang in languages if lang in SUPPORTED_EXAMPLE_LANGS
     ]
     if not requested:
         return []
 
-    with db.connect() as con:
-        index = read_content_index(con)
-    existing_examples = {
-        (row.type, row.targetLang) for row in index.lessons if row.isExample
-    }
-
+    profiles = load_profiles(db)
+    translations = json.loads(Path(__file__).with_name("starter_translations.json").read_text("utf-8"))
     catalog = _reading_examples()
     seeded: list[str] = []
 
-    for code in requested:
-        if code not in profiles or code not in catalog:
-            continue
-        if ("reading", code) not in existing_examples:
+    # BEGIN IMMEDIATE serializes the existence check with the entire batch across processes.
+    with db.connect(write=True) as con:
+        index = read_content_index(con)
+        existing_examples = {(row.type, row.targetLang) for row in index.lessons if row.isExample}
+        native = settings(con)["defaultNativeLang"]
+        locale = native.strip().lower().replace("_", "-").split("-")[0]
+        if locale not in {"zh", "en", "ja", "fr", "es", "de"}:
+            locale = "en"
+
+        for code in requested:
+            if code not in profiles or code not in catalog or ("reading", code) in existing_examples:
+                continue
             src, analysis = catalog[code]
-            lesson = publish_reading(db, src, analysis, profiles[code], is_example=True)
+            src.native_lang = "zh-CN" if locale == "zh" else locale
+            _localize(analysis, code, locale, translations)
+            lesson = publish_reading_in_tx(con, src, analysis, profiles[code], is_example=True)
             seeded.append(lesson.id)
             existing_examples.add(("reading", code))
 
-    if "en" in requested and "en" in profiles and ("listening", "en") not in existing_examples:
-        ep_id = _seed_en_listening(db, profiles["en"])
-        seeded.append(ep_id)
+        if "en" in requested and "en" in profiles and ("listening", "en") not in existing_examples:
+            seeded.append(_seed_en_listening(con, db, profiles["en"], locale, translations))
 
     return seeded
 
 
 def clear_examples(db: Database) -> list[str]:
-    """Delete all starter example lessons, orphaned example grammar rules, and example media."""
-    with db.connect() as con:
-        index = read_content_index(con)
-    example_ids = [row.id for row in index.lessons if row.isExample]
-    removed: list[str] = []
-    for lesson_id in example_ids:
-        if delete_lesson(db, lesson_id):
-            removed.append(lesson_id)
-
-    # Prune any leftover isExample rules with zero occurrences.
+    """Delete starter lessons, orphaned example grammar rules, and unreferenced media."""
     with db.connect(write=True) as con:
-        grammar = read_grammar_store(con)
-        kept = [r for r in grammar.rules if not (r.isExample and not r.occurrences)]
-        if len(kept) != len(grammar.rules):
-            kv.put(
-                con,
-                GRAMMAR_KEY,
-                GrammarRulesStore(schemaVersion=2, updatedAt=now(), rules=kept).to_dict(),
-            )
-
-    # Ensure synthesized WAV is removed if no longer referenced.
-    example_wav = db.media / EXAMPLE_AUDIO_FILENAME
-    if example_wav.is_file():
-        with db.connect() as con:
-            idx = read_content_index(con)
-            still_used = False
-            for row in idx.lessons:
-                if row.type == "listening":
-                    raw = kv.get(con, f"content/lesson/{row.id}")
-                    if raw and (raw["value"].get("media") or {}).get("audioUrl") == f"/api/media/{EXAMPLE_AUDIO_FILENAME}":
-                        still_used = True
-                        break
-        if not still_used:
-            example_wav.unlink(missing_ok=True)
+        index = read_content_index(con)
+        removed = [row.id for row in index.lessons if row.isExample]
+        media = delete_lessons_in_tx(con, index, set(removed), examples_only=True)
+    unlink_unused_media(db, media | {EXAMPLE_AUDIO_FILENAME})
     return removed

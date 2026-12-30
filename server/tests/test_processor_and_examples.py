@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import re
 import wave
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
 
 import pytest
 
-from lingualab_server import kv
+from lingualab_server import examples, kv
 from lingualab_server.db import Database
 from lingualab_server.examples import EXAMPLE_AUDIO_FILENAME, clear_examples, seed_examples
 from lingualab_server.models import (
@@ -342,14 +344,14 @@ def test_seed_and_clear_examples_all_five_languages(tmp_path: Path):
     )
     real_lesson = publish_reading(db, real_src, real_analysis, profiles["en"])
 
-    # Seed all 5 languages + 1 EN listening lesson with synthesized WAV
+    # Seed all 5 languages + 1 EN listening lesson with bundled speech
     seeded = seed_examples(db)
     assert len(seeded) == 6
     wav_path = db.media / EXAMPLE_AUDIO_FILENAME
     assert wav_path.is_file()
     with wave.open(str(wav_path), "rb") as wf:
         assert wf.getnchannels() == 1
-        assert wf.getframerate() == 8000
+        assert wf.getframerate() == 24000
         assert wf.getnframes() > 0
 
     with db.connect() as con:
@@ -402,3 +404,77 @@ def test_seed_and_clear_examples_all_five_languages(tmp_path: Path):
         assert [l["id"] for l in idx_after["lessons"]] == [real_lesson.id]
         gram_after = kv.get(con, GRAMMAR_KEY)["value"]
         assert gram_after["rules"] == []
+
+
+def test_seed_examples_deduplicates_concurrent_requests(tmp_path):
+    # Make both requests reach their first write together, even on a fast runner.
+    ready = Barrier(2, timeout=10)
+
+    class SynchronizedDatabase(Database):
+        first_write = True
+
+        def connect(self, *, write=False):
+            if write and self.first_write:
+                self.first_write = False
+                ready.wait()
+            return super().connect(write=write)
+
+    db = Database(tmp_path)
+    db.initialize()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        calls = [pool.submit(seed_examples, SynchronizedDatabase(tmp_path), ["en", "en"]) for _ in range(2)]
+        assert sorted(call.result() for call in calls) == [[], ["R-001", "EP-01"]]
+    with db.connect() as con:
+        assert len(kv.get(con, INDEX_KEY)["value"]["lessons"]) == 2
+        assert all(len(rule["occurrences"]) == 1 for rule in kv.get(con, GRAMMAR_KEY)["value"]["rules"])
+    assert (db.media / EXAMPLE_AUDIO_FILENAME).is_file()
+
+
+def test_clear_examples_preserves_unrelated_and_reused_real_rules(tmp_path):
+    db = Database(tmp_path)
+    db.initialize()
+    seed_examples(db, ["de"])
+    with db.connect(write=True) as con:
+        grammar = kv.get(con, GRAMMAR_KEY)["value"]
+        reused = grammar["rules"][0]
+        reused["isExample"] = False
+        unrelated = {**reused, "id": "G-77", "title": "Standalone rule", "occurrences": []}
+        grammar["rules"].extend([unrelated, {**unrelated, "id": "G-78", "isExample": True}])
+        kv.put(con, GRAMMAR_KEY, grammar)
+    assert clear_examples(db) == ["R-001"]
+    with db.connect() as con:
+        remaining = kv.get(con, GRAMMAR_KEY)["value"]["rules"]
+        assert remaining == [{**reused, "occurrences": []}, unrelated]
+
+
+def test_clear_examples_rechecks_wav_if_reseeded_after_commit(tmp_path, monkeypatch):
+    db = Database(tmp_path)
+    db.initialize()
+    original = seed_examples(db, ["en"])
+    unlink = examples.unlink_unused_media
+
+    def reseed_before_unlink(db, candidates):
+        assert len(seed_examples(db, ["en"])) == 2
+        unlink(db, candidates)
+
+    monkeypatch.setattr(examples, "unlink_unused_media", reseed_before_unlink)
+    assert set(clear_examples(db)) == set(original)
+    assert (db.media / EXAMPLE_AUDIO_FILENAME).is_file()
+    assert seed_examples(db, ["en"]) == []
+
+
+def test_starter_locales_and_narration(tmp_path, monkeypatch):
+    for native, expected in [("fr-FR", "fr"), ("ja", "ja"), ("de", "de"), ("es", "es"), ("en", "en"), ("ko", "en")]:
+        monkeypatch.setenv("DEFAULT_NATIVE_LANG", native)
+        db = Database(tmp_path / native)
+        db.initialize()
+        assert len(seed_examples(db)) == 6
+        with db.connect() as con:
+            for row in kv.get(con, INDEX_KEY)["value"]["lessons"]:
+                lesson = kv.get(con, f"content/lesson/{row['id']}")["value"]
+                assert lesson["nativeLang"] == expected
+                if row["type"] == "listening":
+                    assert lesson["durationSec"] == 19
+                    assert [s["endSec"] for s in lesson["segments"]] == [5.8, 12.6, 19]
+                    if expected == "fr":
+                        assert lesson["segments"][0]["translation"].startswith("Réserver")

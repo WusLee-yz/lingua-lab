@@ -196,7 +196,7 @@
   import { resolveBreadcrumbFromSearch, viewIdentityKey } from '../../lib/navigation';
   import { getCollocationPair, getLessonMedia, getTargetLang } from '../../lib/schema-compat';
   import {
-    canFireSingleKey, insertCharAtCursor, isAltHCombo, isEditableElement, isProtectedUmlautCombo,
+    canFireSingleKey, dictationAction, insertCharAtCursor, isAltHCombo, isEditableElement, isProtectedUmlautCombo,
   } from '../../lib/shortcuts';
   import {
     furiganaStore, getDictionaryLinks, getReadingAidMeta, setFuriganaEnabled,
@@ -317,7 +317,7 @@
     targetLang;
     diacriticHintOn = supportsDiacriticHints;
   });
-  const diffOptions = $derived({
+  const gradingOptions = $derived({
     lang: targetLang,
     wordSegmentation: profile.wordSegmentation,
     caseSensitive: profile.caseSensitiveDictation,
@@ -400,8 +400,23 @@
   let draftOwner: string | undefined;
   let drafts = $state<Record<number, string>>({});
   const attempt = $derived(drafts[index] === undefined ? progress?.dictationResults?.[index] : undefined);
-  const diff = $derived(mode === 'DICTATE' && seg && attempt
-    ? computeProofDiff(segText(seg), attempt.lastInput, diffOptions) : null);
+  const diff = $derived.by(() => {
+    if (mode !== 'DICTATE' || !seg || !attempt) return null;
+    // The toolbar controls the next submission, not the score already in the matrix.
+    const diffOptions = {
+      ...gradingOptions,
+      diacriticHint: attempt.diacriticHint ?? (isSelfHost && supportsDiacriticHints),
+    };
+    const result = computeProofDiff(segText(seg), attempt.lastInput, diffOptions);
+    // Legacy attempts did not record the switch. Recover strict grading only
+    // when it accounts for the stored errors, without mutating the record.
+    if (attempt.diacriticHint === undefined && result.accentCount && !attempt.passed
+      && result.wrongCount + result.missingCount + result.extraCount !== attempt.errorCount) {
+      const strict = computeProofDiff(segText(seg), attempt.lastInput, { ...diffOptions, diacriticHint: false });
+      if (strict.wrongCount + strict.missingCount + strict.extraCount === attempt.errorCount) return strict;
+    }
+    return result;
+  });
 
   const blind = $derived(mode === 'LISTEN' && listenMode === 'blind');
   const analysisMasked = $derived(blind || (mode === 'DICTATE' && !attempt));
@@ -551,7 +566,7 @@
     if (!$store.auth.checked || draftOwner !== identityKey || !seg || !lesson || attempt) return;
     const lastInput = drafts[index] ?? '';
     const sentence = segText(seg);
-    const result = computeProofDiff(sentence, lastInput, diffOptions);
+    const result = computeProofDiff(sentence, lastInput, gradingOptions);
     const updatedAt = new Date().toISOString();
     const lessonId = lesson.id;
     const { grammarNotes } = seg;
@@ -559,6 +574,7 @@
       complete: result.passed,
       attempt: {
         lastInput, passed: result.passed, updatedAt,
+        ...(isSelfHost && supportsDiacriticHints && { diacriticHint: gradingOptions.diacriticHint }),
         errorCount: result.wrongCount + result.missingCount + result.extraCount,
       },
     });
@@ -1035,14 +1051,13 @@
       if (isAltHCombo(event)) {
         event.preventDefault();
         startHoldPeek();
-      } else if (!event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey) {
-        if (key === 'tab') {
-          event.preventDefault();
-          replay();
-        } else if (key === 'enter') {
-          event.preventDefault();
-          if (!event.repeat) submit();
-        }
+      } else {
+        const action = dictationAction(event);
+        if (!action) return;
+        event.preventDefault();
+        if (event.repeat) return;
+        if (action === 'replay') replay();
+        else submit();
       }
       return;
     }
@@ -1067,7 +1082,7 @@
       case 'h': startHoldPeek(); break;
       case '1': case '2': case '3': case '4': selectMode(modes[Number(key) - 1]); break;
       case 'enter':
-        if (!diff || event.shiftKey || (event.target instanceof HTMLElement && event.target.closest('button, a'))) return;
+        if (!diff || event.shiftKey) return;
         advanceDictation();
         break;
       default: return;
@@ -1365,22 +1380,22 @@
       placeholder={isSelfHost ? t('listening.placeholder', uiLocale) : mobile
         ? (targetLang === 'de' ? '盲打德语原句…' : '盲打原句…')
         : (targetLang === 'de'
-          ? '按 Tab 重听本句，直接盲打德语（忽略标点 · 严格校验大小写）…'
+          ? '按 Ctrl+Enter 重听本句，直接盲打德语（忽略标点 · 严格校验大小写）…'
           : (profile.caseSensitiveDictation
-            ? '按 Tab 重听本句，直接盲打原句（忽略标点 · 严格校验大小写）…'
-            : '按 Tab 重听本句，直接盲打原句（忽略标点）…'))}
+            ? '按 Ctrl+Enter 重听本句，直接盲打原句（忽略标点 · 严格校验大小写）…'
+            : '按 Ctrl+Enter 重听本句，直接盲打原句（忽略标点）…'))}
       onfocus={centerInput}
       oninput={event => drafts[index] = event.currentTarget.value}
       aria-label={isSelfHost ? t('listening.dictation', uiLocale) + ' · ' + segmentLabel : `SEG ${segmentNumber(index)} 听写`}
       lang={targetLang} dir={profile.direction} rows="1" wrap="soft" autocomplete="off" autocapitalize="off" spellcheck="false"
     ></textarea>
-    <div class="actions">
+    <div class="actions dictate-controls">
       {#if !mobile}{@render umlauts()}{/if}
-      <button class="action" onclick={() => { replay(); input?.focus(); }}>
-        {#if mobile}↻{:else}<span class="font-mono-tab">Tab</span>{/if} {label('listening.replay', '重听')}
+      <button class="action" aria-keyshortcuts="Control+Enter" onclick={() => { replay(); input?.focus(); }}>
+        {#if mobile}↻{:else}<span class="font-mono-tab key-hint">Ctrl+Enter</span>{/if} {label('listening.replay', '重听')}
       </button>
-      <button class="action primary" onclick={submit}>
-        {label('listening.check', '提交校验')}{#if !mobile} <span class="font-mono-tab text-[11px]">(Enter)</span>{/if}
+      <button class="action primary" aria-keyshortcuts="Enter" onclick={submit}>
+        {label('listening.check', '提交校验')}{#if !mobile} <span class="font-mono-tab key-hint text-[11px]">(Enter)</span>{/if}
       </button>
     </div>
   {/if}
@@ -1415,7 +1430,11 @@
       {pair}
     </button>
     <button disabled={index === total} aria-label={label('listening.next', '下一句')} onclick={() => selectSegment(index + 1, true)}>→</button>
-    <button class="mobile-loop" aria-label={isSelfHost ? t('listening.loop', uiLocale) : undefined} aria-pressed={loopOn} onclick={() => loopOn = !loopOn}><span>{isSelfHost ? '↻' : 'LOOP'}</span></button>
+    <button class="mobile-loop" aria-label={label('listening.loop', '单句循环')} aria-pressed={loopOn} onclick={() => loopOn = !loopOn}>
+      <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 12V9a4 4 0 0 1 4-4h13m-3-3 3 3-3 3M21 12v3a4 4 0 0 1-4 4H4m3 3-3-3 3-3M10.5 10.5l2-1.5v6"/>
+      </svg>
+    </button>
     <button aria-label={label('listening.speed', '切换播放速度')} onclick={cycleRate}>{rate === 1 ? '1.0' : rate}x</button>
   </div>
 {/snippet}
@@ -1443,6 +1462,9 @@
         <a class="text-link" lang={chromeLang} class:font-zh-ui={isCjkUi} href={breadcrumb.href}>{breadcrumb.label}</a>
         {#if lesson && seg}
           <span class="episode muted">/ {lesson.id.replace(/^EP-/, 'EP.')}</span>
+          {#if isAudioOnly && !unavailable}
+            <span class="clip-time" title={audioLabel}>{profile.code.toUpperCase()} · {formatTimecode(seg.startSec)}–{formatTimecode(seg.endSec)}</span>
+          {/if}
           {#if readingAid}
             <div class="folio-tools">{@render readingTools()}</div>
           {/if}
@@ -1512,8 +1534,8 @@
               {rate === 1 ? '1.0' : rate}x
             </button>
           </div>
-          <span class="console-meta truncate" title={`${lesson.id} · ${formatDotDate(lesson.date)} · ${lesson.sourceName}`}>
-            {lesson.id} · {formatDotDate(lesson.date)} · {lesson.sourceName.toUpperCase()}
+          <span class="console-meta truncate" title={`${lesson.id} · ${formatDotDate(lesson.date, isSelfHost ? uiLocale : undefined)} · ${lesson.sourceName}`}>
+            {lesson.id} · {formatDotDate(lesson.date, isSelfHost ? uiLocale : undefined)} · {lesson.sourceName.toUpperCase()}
           </span>
           <div class="audio-progress" style:width={`${fraction * 100}%`}></div>
         </div>
@@ -1581,27 +1603,24 @@
         {/if}
 
         {#if mobile}
-          <div class="video-strip font-mono-tab">
-            {#if isAudioOnly}
-              {#if unavailable}
+          {#if !isAudioOnly || unavailable}
+            <div class="video-strip font-mono-tab">
+              {#if isAudioOnly}
                 <span role="status">{label('listening.playbackError', 'AUDIO UNAVAILABLE')}</span>
                 <button onclick={() => unavailable = false}>↻ {label('common.retry', '重试')}</button>
+              {:else if unavailable}
+                <span role="status">{label('listening.playbackError', 'VIDEO UNAVAILABLE')}</span>
+                <button onclick={() => unavailable = false}>↻ {label('common.retry', '重试')}</button>
+                <a href={segmentUrl} target="_blank" rel="noopener noreferrer">↗ YT</a>
               {:else}
-                <span>{audioLabel} · {formatTimecode(seg.startSec)}–{formatTimecode(seg.endSec)}</span>
-                <span class="muted">{profile.code.toUpperCase()}</span>
+                <span>{isSelfHost ? (mobileVideoExpanded ? 'YouTube' : guidance.blind) : mobileVideoExpanded ? 'VIDEO' : 'AUDIO ONLY'} · {formatTimecode(seg.startSec)}–{formatTimecode(seg.endSec)}</span>
+                <button class="font-zh-ui" aria-controls="lesson-video" aria-expanded={mobileVideoExpanded}
+                  onclick={() => mobileVideoExpanded = !mobileVideoExpanded}>
+                  {isSelfHost ? 'YouTube ' + (mobileVideoExpanded ? '▴' : '▾') : mobileVideoExpanded ? '收起画面 ▴' : '展开画面 ▾'}
+                </button>
               {/if}
-            {:else if unavailable}
-              <span role="status">{label('listening.playbackError', 'VIDEO UNAVAILABLE')}</span>
-              <button onclick={() => unavailable = false}>↻ {label('common.retry', '重试')}</button>
-              <a href={segmentUrl} target="_blank" rel="noopener noreferrer">↗ YT</a>
-            {:else}
-              <span>{isSelfHost ? (mobileVideoExpanded ? 'YouTube' : guidance.blind) : mobileVideoExpanded ? 'VIDEO' : 'AUDIO ONLY'} · {formatTimecode(seg.startSec)}–{formatTimecode(seg.endSec)}</span>
-              <button class="font-zh-ui" aria-controls="lesson-video" aria-expanded={mobileVideoExpanded}
-                onclick={() => mobileVideoExpanded = !mobileVideoExpanded}>
-                {isSelfHost ? 'YouTube ' + (mobileVideoExpanded ? '▴' : '▾') : mobileVideoExpanded ? '收起画面 ▴' : '展开画面 ▾'}
-              </button>
-            {/if}
-          </div>
+            </div>
+          {/if}
           {#if mode === 'SHADOW'}
             {@render flatSpeedBar()}
           {/if}
@@ -1762,9 +1781,7 @@
               onclick={() => mobileMatrixOpen = !mobileMatrixOpen}>
               {pair.replace('/', '/')} {mobileMatrixOpen ? '▴' : '▾'}
             </button>
-          {:else if mobile}
-            <span class="font-mono-tab">{pair.replace('/', ' / ')}{isSelfHost ? '' : ' SEGS'}</span>
-          {:else}
+          {:else if !mobile}
             <span class="font-mono-tab muted text-[11px]">{lesson.topic.toUpperCase()}</span>
           {/if}
         </div>
@@ -2285,6 +2302,7 @@
     font-weight: 500;
     letter-spacing: 0.04em;
   }
+  .console { --sync-idle: var(--bg-paper); }
   .transport { gap: clamp(14px, 1.8vw, 30px); padding-inline: var(--inset); }
   .console-meta {
     padding-right: var(--inset);
@@ -2306,7 +2324,7 @@
   .loop { border: 1px solid var(--bg-paper); height: 24px; width: 96px; font-size: 11px; }
   .speed { width: 48px; padding-block: 4px; }
   .play:not(:disabled):hover, .speed:hover { text-decoration: underline; text-underline-offset: 4px; }
-  .loop:hover { background: var(--ink-secondary); }
+  .loop:hover { background: var(--signal-red); }
   .console button[aria-pressed="true"] {
     color: var(--nts-bg);
     background: var(--bg-paper);
@@ -2348,8 +2366,8 @@
     width: 100%;
     padding: 18px var(--inset);
     border-bottom: var(--rule);
-    background: var(--nts-bg);
-    color: var(--bg-paper);
+    background: var(--bg-focus);
+    color: var(--ink-primary);
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -2364,13 +2382,11 @@
     gap: 10px;
     font-size: 11px;
     letter-spacing: 0.08em;
-    color: var(--sync-idle);
   }
   .audio-deck-badge {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    color: var(--bg-paper);
     font-weight: 600;
   }
   .audio-deck-badge .led-dot {
@@ -2385,7 +2401,6 @@
     font-size: 19px;
     line-height: 1.32;
     font-weight: 600;
-    color: var(--bg-paper);
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -2397,10 +2412,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding-top: 10px;
-    border-top: 1px solid #2A2A2A;
     font-size: 11px;
-    color: var(--sync-idle);
   }
   .audio-deck-fallback {
     min-height: 108px;
@@ -2412,8 +2424,8 @@
     font-size: 12px;
   }
   .audio-deck-fallback p { letter-spacing: 0.1em; }
-  .audio-deck-fallback button, .audio-deck-fallback a { border: 1px solid var(--bg-paper); padding: 5px 10px; }
-  .audio-deck-fallback button:hover, .audio-deck-fallback a:hover { background: var(--bg-paper); color: var(--nts-bg); }
+  .audio-deck-fallback button, .audio-deck-fallback a { border: var(--rule); padding: 5px 10px; }
+  .audio-deck-fallback button:hover, .audio-deck-fallback a:hover { background: var(--ink-primary); color: var(--bg-focus); }
   .fallback {
     height: 100%;
     display: flex;
@@ -2470,8 +2482,8 @@
   .tabs { flex: none; border-bottom: var(--rule); padding-inline: var(--inset); gap: 0; }
   .dictate-tabs { padding-top: 10px; }
   .tabs button:not(.peek-trigger):not(.close) { padding: 6px 14px; }
-  .tabs button:not(.peek-trigger):not(.close):hover, .submodes button:hover { background: var(--bg-focus); }
-  .tabs button[aria-pressed="true"]:not(.peek-trigger), .submodes button[aria-pressed="true"], .action.primary {
+  .tabs button:not(.peek-trigger):not(.close):hover { background: var(--bg-focus); }
+  .tabs button[aria-pressed="true"]:not(.peek-trigger), .action.primary {
     background: var(--ink-primary);
     color: var(--bg-paper);
   }
@@ -2526,7 +2538,7 @@
   }
   .matrix-cell {
     height: 36px;
-    border: 1px solid var(--rule-soft);
+    border: 1px dotted var(--ink-primary);
     background: var(--bg-paper);
     color: var(--ink-secondary);
     font-size: 12px;
@@ -2535,6 +2547,7 @@
     display: grid;
     place-items: center;
   }
+  .matrix-cell:not([data-status="empty"]) { border-style: solid; }
   .matrix-cell:hover { border-color: var(--ink-primary); color: var(--ink-primary); }
   .matrix-cell[data-status="passed"] {
     background: var(--ink-primary);
@@ -2576,7 +2589,7 @@
   .swatch { display: inline-block; width: 9px; height: 9px; border: 1px solid var(--rule-soft); }
   .swatch.passed { background: var(--ink-primary); border-color: var(--ink-primary); }
   .swatch.error { background: var(--bg-focus); border-color: var(--signal-red); }
-  .swatch.empty { background: var(--bg-paper); border-color: var(--rule-soft); }
+  .swatch.empty { background: var(--bg-focus); border: 1px dotted var(--ink-primary); }
 
   /* Compact left segment navigator (SHADOW & RETELL) */
   .seg-nav-list { list-style: none; margin: 0; padding: 0; }
@@ -2602,8 +2615,16 @@
 
   /* Right toolbar + LISTEN transcript */
   .toolbar { justify-content: space-between; padding-inline: var(--inset); gap: 10px; }
-  .submodes button { padding: 3px 13px; }
-  .submodes button + button { border-left: var(--fine); }
+  .submodes { gap: 20px; height: 100%; }
+  .submodes button { height: 100%; }
+  .submodes button:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .submodes button[aria-pressed="true"] {
+    color: var(--signal-red);
+    font-weight: 700;
+  }
+  @media (forced-colors: active) {
+    .submodes button[aria-pressed="true"] { text-decoration: underline; }
+  }
   .transcript { list-style: none; margin: 0; padding: 0; }
   .transcript li {
     display: grid;
@@ -2736,6 +2757,10 @@
     margin-top: 18px;
     font-size: 12px;
   }
+  .dictate-controls { container-type: inline-size; }
+  @container (width < 390px) {
+    .key-hint { display: none; }
+  }
   .actions > :global(:first-child) { margin-right: auto; }
   .action {
     border: var(--rule);
@@ -2745,7 +2770,7 @@
     white-space: nowrap;
   }
   .action:enabled:hover { background: var(--bg-inset); }
-  .action.primary:enabled:hover { background: var(--ink-secondary); }
+  .action.primary:enabled:hover { background: var(--signal-red); }
   .action.primary:disabled { background: var(--rule-soft); color: var(--ink-secondary); border-color: var(--rule-soft); }
 
   /* SHADOW teleprompter stage specifics */
@@ -2841,7 +2866,7 @@
   /* ==================== Mobile Responsive (< 768px) ==================== */
   @media (width < 768px) {
     .listening {
-      --inset: 16px;
+      --inset: 1rem;
       --text-listening: 16.5px;
       --leading-listening: 1.6;
       height: 100dvh;
@@ -2860,38 +2885,46 @@
       grid-template-columns: 1fr 1fr minmax(88px, 2fr) 1fr minmax(54px, 1.3fr) minmax(46px, 1.15fr);
     }
     .mobile-transport button { height: 100%; min-width: 38px; }
-    .mobile-transport button + button { border-left: 1px solid #2A2A2A; }
-    .mobile-transport button:disabled { color: var(--sync-idle); }
+    .mobile-transport button:disabled { visibility: hidden; }
     .mobile-transport button:nth-child(-n+2), .mobile-transport button:nth-child(4) { font-size: 19px; }
     .play { width: auto; justify-content: center; gap: 6px; }
     .play:not(:disabled):hover { text-decoration: none; }
-    .mobile-loop span { border: 1px solid var(--ink-secondary); padding: 3px 5px; font-size: 11px; }
-    .mobile-loop[aria-pressed="true"] span { border-color: transparent; }
+    .mobile-loop { display: grid; place-items: center; }
 
     .breadcrumb {
       height: 38px;
       background: var(--bg-paper);
-      padding-inline: 12px;
+      padding-inline: var(--inset);
       justify-content: space-between;
     }
     .breadcrumb > a.text-link { max-width: none; min-width: 0; line-height: 37px; margin-right: 8px; }
     .episode { margin-right: auto; }
+    .clip-time { font-size: 11px; white-space: nowrap; }
     .selfhost .episode { flex: 1; overflow: hidden; text-overflow: ellipsis; }
     .selfhost .breadcrumb > a.text-link { flex-shrink: 0; max-width: 32%; }
     .mobile-modes {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      height: 36px;
-      font-size: 12px;
+      min-height: 44px;
       font-weight: 500;
-      letter-spacing: 0.04em;
-      background: var(--bg-inset);
-      border-bottom: var(--rule);
+      background: var(--bg-paper);
+      grid-template-columns: repeat(4, auto);
+      justify-content: space-between;
+      padding-inline: var(--inset);
     }
-    .selfhost .mobile-modes button { font-size: clamp(10px, 2.6vw, 12px); overflow-wrap: anywhere; }
-    .mobile-modes button + button { border-left: var(--rule); }
-    .mobile-modes button:last-child[aria-pressed="false"] { opacity: 0.68; }
-    .mobile-modes button[aria-pressed="true"] { background: var(--ink-primary); color: var(--bg-paper); }
+    .mobile-modes button {
+      min-width: 44px;
+      font-size: clamp(11px, 3.25vw, 13px);
+      letter-spacing: 0;
+      overflow-wrap: anywhere;
+    }
+    .mobile-modes button:first-child { text-align: start; }
+    .mobile-modes button:last-child { text-align: end; }
+    .mobile-modes button[aria-pressed="true"] {
+      font-weight: 700;
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 6px;
+    }
 
     /* Clip the same inline frame to a sliver so collapsing never interrupts audio. */
     .video {
@@ -2899,14 +2932,14 @@
       max-height: min(56.25vw, 100dvh - env(safe-area-inset-top, 0px) - 250px);
       transition: max-height var(--motion-standard) var(--ease-standard);
     }
-    .video.collapsed { max-height: 1px; opacity: 0.01; pointer-events: none; }
+    .video.collapsed { max-height: 1px; opacity: 0; pointer-events: none; }
     .video-strip {
       flex: none;
       height: 32px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding-inline: 12px;
+      padding-inline: var(--inset);
       background: var(--bg-inset);
       border-bottom: var(--rule);
       font-size: 11px;
@@ -2921,9 +2954,11 @@
     }
     .shadow-speeds { height: 40px; }
     .selfhost .aid-toggle { min-height: 32px; }
-    .toolbar { height: 34px; padding-inline: 12px; font-size: 11px; gap: 6px; background: var(--bg-paper); }
-    .submodes { height: 100%; }
-    .submodes button { height: 100%; min-width: 44px; padding: 0 9px; }
+    .toolbar { height: 44px; padding-inline: var(--inset); font-size: 12px; gap: 6px; background: var(--bg-paper); }
+    .submodes { gap: 4px; }
+    .submodes button { min-width: 44px; padding-inline: 6px; }
+    .submodes button:first-child { text-align: start; padding-inline-start: 0; }
+    .submodes button:hover { text-decoration: none; }
     .mobile-jump-btn {
       min-height: 32px;
       min-width: 56px;
@@ -3040,7 +3075,7 @@
       flex-direction: column;
       animation: slide-up var(--motion-standard) var(--ease-standard);
     }
-    .sheet::backdrop { background: rgb(20 20 20 / 22%); }
+    .sheet::backdrop { background: transparent; }
     .tabs { padding-inline: 0; }
     .tabs button:not(.peek-trigger):not(.close) { min-height: 44px; padding: 0 12px; }
     .tabs .peek-trigger[aria-pressed] { margin-left: auto; padding-inline: 6px; background: transparent; }

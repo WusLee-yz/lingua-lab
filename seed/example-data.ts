@@ -1,5 +1,5 @@
 // ============================================================================
-// Deutsch Video Lab — Complete Example Seed Dataset (1 Reading + 1 Listening)
+// Lingua Lab — Complete Example Seed Dataset (1 Reading + 1 Listening)
 // Clearly marked with isExample: true for online testing & easy 1-command wipe.
 // ============================================================================
 
@@ -28,16 +28,15 @@ export const EXAMPLE_READING_LESSON: ReadingLesson = {
   kind: 'short',
   date: '2026-12-16',
   publishedAt: '2026-12-16T07:15:00Z',
-  sourceName: 'ULRICH SIEGMUND',
-  sourcePlatform: 'X',
-  sourceLabel: 'X 原创推文 · 示例样本',
-  sourceUrl: 'https://x.com',
-  topic: 'Wirtschaft',
-  wordCount: 48,
+  sourceName: 'Mira · Lingua Lab',
+  sourcePlatform: 'Text',
+  sourceLabel: '原创短文 · 虚构示例',
+  topic: 'Vereinsleben',
+  wordCount: 44,
   textDe:
-    'Die wirtschaftliche Lage in Deutschland lässt sich nicht länger schönreden. Statt neue Subventionen zu verteilen, brauchen Mittelstand und Bürger verlässliche Energiepreise sowie spürbaren Bürokratieabbau. Wer Leistungsträger ständig überfordert, gefährdet das Wirtschaftswachstum und das Vertrauen in unsere Handlungsfähigkeit. Gerade jetzt besteht dringender Reformbedarf, damit Arbeitsplätze im Land erhalten bleiben.',
+    'Das Chaos in unserem Gartenverein lässt sich nicht länger schönreden. Statt neue Formulare zu drucken, plant der Vorstand einen kleinen Schritt zum Bürokratieabbau. Wer die neuen Mitglieder mit Papierkram überfordert, hat bald niemanden mehr zum Gießen. Beim Verleih der Gartengeräte besteht besonders großer Reformbedarf.',
   translationZh:
-    '德国当前的经济形势已无法再被粉饰太平。与其不断发放新的财政补贴，中小企业和民众真正需要的是可靠可预期的能源价格，以及切实可感的去官僚化改革。如果一味让社会中坚和劳动者不堪重负，最终危及的将是经济增长以及公众对国家行动力量的信任。正是在当下，我们迫切需要推进结构性改革，从而保住本土的就业岗位。',
+    '我们园艺协会的混乱状况已经无法再粉饰了。理事会打算从简化手续做起，不再印新表格。如果琐碎的文书工作让新会员不堪重负，很快就没人来浇水了。园艺工具借用手续尤其需要改革。',
   vocab: [
     {
       id: 'schoenreden',
@@ -76,18 +75,6 @@ export const EXAMPLE_READING_LESSON: ReadingLesson = {
       ],
     },
     {
-      id: 'wirtschaftswachstum',
-      lemma: 'das Wirtschaftswachstum',
-      surfaceForms: ['Wirtschaftswachstum'],
-      pos: 'Nomen (n.)',
-      morphology: 'nur Sg.',
-      meaningZh: '经济增长',
-      collocations: [
-        { de: 'das Wirtschaftswachstum gefährden', zh: '危及经济增长' },
-        { de: 'nachhaltiges Wirtschaftswachstum', zh: '可持续经济增长' },
-      ],
-    },
-    {
       id: 'reformbedarf',
       lemma: 'der Reformbedarf',
       surfaceForms: ['Reformbedarf'],
@@ -105,7 +92,7 @@ export const EXAMPLE_READING_LESSON: ReadingLesson = {
       ruleId: 'G-01',
       title: 'lassen + sich + Infinitiv',
       explanationZh:
-        '此处 „lässt sich nicht länger schönreden“ 表示被动可能性的否定（= kann nicht länger schöngeredet werden），是德语政经评论中极高频的被动替代结构。',
+        '此处 „lässt sich nicht länger schönreden“ 表示被动可能性的否定（= kann nicht länger schöngeredet werden），表示某事无法实现。',
       highlightSpan: 'lässt sich nicht länger schönreden',
       clozeTarget: 'lässt sich nicht länger schönreden',
       clozeHintZh: '无法再被粉饰（lassen + sich + Inf.）',
@@ -114,10 +101,10 @@ export const EXAMPLE_READING_LESSON: ReadingLesson = {
       ruleId: 'G-02',
       title: 'statt ... zu + Infinitiv',
       explanationZh:
-        '„Statt neue Subventionen zu verteilen“ 引导替代关系不定式短语，与主句共享主语（Mittelstand und Bürger 在语义上承接政策主体），结构紧凑、极具书面论证力度。',
-      highlightSpan: 'Statt neue Subventionen zu verteilen',
-      clozeTarget: 'Statt neue Subventionen zu verteilen',
-      clozeHintZh: '与其发放新的补贴（statt ... zu + Inf.）',
+        '„Statt neue Formulare zu drucken“ 引导替代关系不定式短语，与主句共享主语 der Vorstand。',
+      highlightSpan: 'Statt neue Formulare zu drucken',
+      clozeTarget: 'Statt neue Formulare zu drucken',
+      clozeHintZh: '与其印制新的表格（statt ... zu + Inf.）',
     },
   ],
   isExample: true,
@@ -128,7 +115,7 @@ export const EXAMPLE_LISTENING_LESSON: ListeningLesson = {
   id: 'EP-01',
   type: 'listening',
   date: '2026-12-16',
-  sourceName: 'DW · EXAMPLE SAMPLE',
+  sourceName: 'Lingua Lab · Demo',
   sourcePlatform: 'YouTube',
   youtubeId: 'oOk01r2eoc0',
   youtubeUrl: 'https://www.youtube.com/watch?v=oOk01r2eoc0',
@@ -289,12 +276,12 @@ export const EXAMPLE_CONTENT_INDEX: ContentIndex = {
       id: 'R-001',
       type: 'reading',
       date: '2026-12-16',
-      title: '[示例] Die wirtschaftliche Lage in Deutschland lässt sich nicht länger schönreden.',
+      title: '[示例] Das Chaos in unserem Gartenverein lässt sich nicht länger schönreden.',
       leadText:
-        'Die wirtschaftliche Lage in Deutschland lässt sich nicht länger schönreden. Statt neue Subventionen zu verteilen, brauchen Mittelstand und Bürger verlässliche Energiepreise sowie spürbaren Bürokratieabbau.',
-      topic: 'Wirtschaft',
-      sourceName: 'ULRICH SIEGMUND',
-      sourcePlatform: 'X',
+        'Das Chaos in unserem Gartenverein lässt sich nicht länger schönreden. Statt neue Formulare zu drucken, plant der Vorstand einen kleinen Schritt zum Bürokratieabbau.',
+      topic: 'Vereinsleben',
+      sourceName: 'Mira · Lingua Lab',
+      sourcePlatform: 'Text',
       wordCount: EXAMPLE_READING_LESSON.wordCount,
       searchText: EXAMPLE_READING_LESSON.textDe,
       keywordCount: EXAMPLE_READING_LESSON.vocab.length,
@@ -308,7 +295,7 @@ export const EXAMPLE_CONTENT_INDEX: ContentIndex = {
       leadText: EXAMPLE_LISTENING_LESSON.segments[0].textDe,
       searchText: EXAMPLE_LISTENING_LESSON.segments.map(segment => segment.textDe).join(' '),
       topic: 'Energie',
-      sourceName: 'DW · EXAMPLE SAMPLE',
+      sourceName: 'Lingua Lab · Demo',
       sourcePlatform: 'YouTube',
       segmentCount: EXAMPLE_LISTENING_LESSON.segments.length,
       durationSec: EXAMPLE_LISTENING_LESSON.durationSec,
@@ -341,8 +328,8 @@ export const EXAMPLE_GRAMMAR_RULES: GrammarRulesStore = {
           id: 'occ-R-001-G-01',
           lessonId: 'R-001',
           lessonType: 'reading',
-          sentenceDe: 'Die wirtschaftliche Lage in Deutschland lässt sich nicht länger schönreden.',
-          translationZh: '德国当前的经济形势已无法再被粉饰太平。',
+          sentenceDe: 'Das Chaos in unserem Gartenverein lässt sich nicht länger schönreden.',
+          translationZh: '我们园艺协会的混乱状况已经无法再粉饰了。',
           highlightSpan: 'lässt sich nicht länger schönreden',
           clozeTarget: 'lässt sich nicht länger schönreden',
           clozeHintZh: '无法再被粉饰（lassen + sich + Inf.）',
@@ -393,11 +380,11 @@ export const EXAMPLE_GRAMMAR_RULES: GrammarRulesStore = {
           lessonId: 'R-001',
           lessonType: 'reading',
           sentenceDe:
-            'Statt neue Subventionen zu verteilen, brauchen Mittelstand und Bürger verlässliche Energiepreise sowie spürbaren Bürokratieabbau.',
-          translationZh: '与其不断发放新的财政补贴，中小企业和民众真正需要的是可靠可预期的能源价格，以及切实可感的去官僚化改革。',
-          highlightSpan: 'Statt neue Subventionen zu verteilen',
-          clozeTarget: 'Statt neue Subventionen zu verteilen',
-          clozeHintZh: '与其发放新的补贴',
+            'Statt neue Formulare zu drucken, plant der Vorstand einen kleinen Schritt zum Bürokratieabbau.',
+          translationZh: '理事会打算从简化手续做起，不再印新表格。',
+          highlightSpan: 'Statt neue Formulare zu drucken',
+          clozeTarget: 'Statt neue Formulare zu drucken',
+          clozeHintZh: '与其印制新的表格',
         },
         {
           id: 'occ-EP-01-3-G-02',
@@ -472,8 +459,8 @@ export const EXAMPLE_VOCAB_STATE: VocabState = {
         {
           lessonId: 'R-001',
           lessonType: 'reading',
-          sentenceDe: 'Gerade jetzt besteht dringender Reformbedarf, damit Arbeitsplätze im Land erhalten bleiben.',
-          translationZh: '正是在当下，我们迫切需要推进结构性改革，从而保住本土的就业岗位。',
+          sentenceDe: 'Beim Verleih der Gartengeräte besteht besonders großer Reformbedarf.',
+          translationZh: '园艺工具借用手续尤其需要改革。',
           matchedTerm: 'Reformbedarf',
         },
         {
@@ -515,8 +502,8 @@ export const EXAMPLE_VOCAB_STATE: VocabState = {
           lessonId: 'R-001',
           lessonType: 'reading',
           sentenceDe:
-            'Statt neue Subventionen zu verteilen, brauchen Mittelstand und Bürger verlässliche Energiepreise sowie spürbaren Bürokratieabbau.',
-          translationZh: '与其不断发放新的财政补贴，中小企业和民众真正需要的是可靠可预期的能源价格，以及切实可感的去官僚化改革。',
+            'Statt neue Formulare zu drucken, plant der Vorstand einen kleinen Schritt zum Bürokratieabbau.',
+          translationZh: '理事会打算从简化手续做起，不再印新表格。',
           matchedTerm: 'Bürokratieabbau',
         },
       ],
@@ -545,8 +532,8 @@ export const EXAMPLE_VOCAB_STATE: VocabState = {
         {
           lessonId: 'R-001',
           lessonType: 'reading',
-          sentenceDe: 'Die wirtschaftliche Lage in Deutschland lässt sich nicht länger schönreden.',
-          translationZh: '德国当前的经济形势已无法再被粉饰太平。',
+          sentenceDe: 'Das Chaos in unserem Gartenverein lässt sich nicht länger schönreden.',
+          translationZh: '我们园艺协会的混乱状况已经无法再粉饰了。',
           matchedTerm: 'schönreden',
         },
       ],

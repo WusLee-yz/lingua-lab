@@ -4,16 +4,17 @@
  * ============================================================================ */
 
 :root {
-  /* 1. Exact 9-Color Solid Palette (Zero grain, zero noise, zero blue) */
+  /* Four print colors. Use spacing, type and line styles for hierarchy. */
   --bg-paper: #F4F1EA;
   --bg-focus: #FFFFFF;
-  --bg-inset: #ECE8DF;
   --ink-primary: #141414;
-  --ink-secondary: #645F56;
-  --rule-soft: #D5D0C5;
-  --sync-idle: #9A968E;
-  --nts-bg: #111111;
-  --signal-red: #C81E1E; /* RAL 3020 Verkehrsrot — strict 3-category whitelist */
+  --signal-red: #C81E1E;
+
+  --bg-inset: var(--bg-paper);
+  --ink-secondary: var(--ink-primary);
+  --rule-soft: var(--bg-paper);
+  --sync-idle: var(--ink-primary);
+  --nts-bg: var(--ink-primary);
 
   /* 2. Typography Stacks (Dual-track CJK Serif/Sans + Playfair Display oldstyle serif numerals) */
   --font-serif-de: 'Playfair Numerals', 'Literata Variable', 'Literata', Georgia, serif;

@@ -194,6 +194,8 @@ def test_media_range_streaming_auth_and_traversal(app_factory, tmp_path):
     with api_client(app) as owner_tc, api_client(app) as guest_tc:
         setup_owner(owner_tc)
 
+        assert guest_tc.get("/api/media/clip_01.wav").status_code == 401
+        assert owner_tc.put("/api/studio/settings", json={"publicRead": True}).is_success
         # Full GET (200)
         full = guest_tc.get("/api/media/clip_01.wav")
         assert full.status_code == 200

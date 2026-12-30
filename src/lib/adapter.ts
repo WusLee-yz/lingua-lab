@@ -29,7 +29,7 @@ export function createDefaultSiteConfig(mode: BackendMode = 'moengine'): SiteCon
     defaultTargetLang: 'de',
     defaultNativeLang: 'zh-CN',
     defaultLevel: 'B1-B2',
-    publicRead: true,
+    publicRead: mode === 'moengine',
     needsSetup: false,
     allowRegistration: false,
     hasLlmConfigured: false,

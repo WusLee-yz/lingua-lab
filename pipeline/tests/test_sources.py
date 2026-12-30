@@ -28,8 +28,8 @@ class YouTubeTests(unittest.TestCase):
         httpx = Mock()
         httpx.get.return_value.content = xml.encode()
         with patch.dict(sys.modules, httpx=httpx):
-            regular, short = yt.discover()
-        self.assertEqual(httpx.get.call_args.args[0], yt.FEED.format(channel_id=Config().channel_id))
+            regular, short = yt.discover("UC" + "x" * 22)
+        self.assertEqual(httpx.get.call_args.args[0], yt.FEED.format(channel_id="UC" + "x" * 22))
         self.assertEqual((regular.video_id, regular.published, regular.is_short), (VID, NOW, False))
         self.assertTrue(short.is_short)
         with self.assertRaises(RetryableAcquisitionError):
@@ -265,7 +265,7 @@ class XTests(unittest.TestCase):
             with patch.object(x.httpx, "get", return_value=resp):
                 expected = AuthorizationRequiredError if code in (401, 402, 403) else RetryableAcquisitionError
                 with self.assertRaises(expected) as raised:
-                    x.discover(Config(twitterapi_key_file=self.path))
+                    x.discover(Config(twitterapi_key_file=self.path, x_handle="ExampleAuthor"))
                 self.assertNotIn(self.api_key, str(raised.exception))
 
     def test_twitterapi_discovery_filters_author_and_uses_header(self):
@@ -277,16 +277,16 @@ class XTests(unittest.TestCase):
             "isReply": False,
             "retweeted_tweet": None,
             "quoted_tweet": None,
-            "author": {"userName": "UlrichSiegmund"},
+            "author": {"userName": "ExampleAuthor"},
         }
         raw_other = raw_mine | {"id": "999", "author": {"userName": "someoneelse"}}
         resp = Obj(status_code=200, json=Mock(return_value={"status": "success", "data": {"tweets": [raw_mine, raw_other]}}))
         with patch.object(x.httpx, "get", return_value=resp) as get:
-            cfg = Config(twitterapi_key_file=self.path)
+            cfg = Config(twitterapi_key_file=self.path, x_handle="ExampleAuthor")
             self.assertEqual(x.discover(cfg), [POST])
             get.assert_called_once_with(
                 x.LAST_TWEETS_URL,
-                params={"userName": "UlrichSiegmund", "includeReplies": "false"},
+                params={"userName": "ExampleAuthor", "includeReplies": "false"},
                 headers={"X-API-Key": self.api_key},
                 follow_redirects=True,
                 timeout=25,
@@ -294,7 +294,7 @@ class XTests(unittest.TestCase):
 
     def test_retweet_quote_and_note_tweet(self):
         original = {"id": POST.id, "text": TEXT, "createdAt": NOW, "isReply": False,
-                    "author": {"userName": "UlrichSiegmund"}}
+                    "author": {"userName": "ExampleAuthor"}}
         self.assertEqual(x.normalize_tweet(original), POST)
         for change in (dict(retweeted_tweet={"id": "1"}),
                        dict(retweeted_status={"id": "1"}),

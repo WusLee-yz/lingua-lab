@@ -472,7 +472,7 @@ export class SelfHostAdapter implements MoeAdapter {
     return result;
   }
 
-  setup(payload: SetupPayload): Promise<{ user: SelfHostUser; seededExamples?: string[] }> {
+  setup(payload: SetupPayload): Promise<{ user: SelfHostUser; seededExamples?: string[]; seedWarning?: 'seed_examples_failed' }> {
     return this.signIn('/api/auth/setup', payload);
   }
 

@@ -4,12 +4,8 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-CHANNEL_ID = "UCkDNRaTUFuWBRDr7lDETSkw"
-CHANNEL_URL = "https://www.youtube.com/@ulrichsiegmund7949"
-X_HANDLE = "UlrichSiegmund"
 PROMPT_VERSION = "v1"
-APP = "deutschlab"
-SOURCE_NAME = "ULRICH SIEGMUND"
+APP = "lingualab"
 
 
 def tool_env() -> dict[str, str]:
@@ -38,9 +34,9 @@ class Config:
     twitterapi_key_file: Path = field(default_factory=lambda: _path(
         "DVL_TWITTERAPI_KEY_FILE", "~/.config/deutsch-video-lab/twitterapi_key"))
     output_dir: Path = field(default_factory=lambda: _path("DVL_OUTPUT_DIR", "output"))
-    channel_id: str = CHANNEL_ID
-    x_handle: str = X_HANDLE
-    app: str = APP
+    channel_id: str = field(default_factory=lambda: os.getenv("DVL_CHANNEL_ID", "").strip())
+    x_handle: str = field(default_factory=lambda: os.getenv("DVL_X_HANDLE", "").strip().lstrip("@"))
+    app: str = field(default_factory=lambda: os.getenv("DVL_APP", APP))
     max_duration_sec: int = field(default_factory=lambda: _int_env("DVL_MAX_DURATION_SEC", 360))
     min_date: str = field(default_factory=lambda: os.getenv("DVL_MIN_DATE") or "2026-12-01")
 

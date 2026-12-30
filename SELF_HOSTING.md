@@ -53,7 +53,7 @@ Use `BIND_HOST=0.0.0.0` **only for direct access on a trusted LAN without a reve
 
 Choose one method while the database has no users.
 
-- **Interactive setup** — Leave `ADMIN_USERNAME` and `ADMIN_PASSWORD` blank. Set `SETUP_TOKEN` in `.env` to a long random secret before startup, or leave it blank and read the generated one-time token with `docker compose logs lingualab`. Keep the logs private. Open [the setup form](http://127.0.0.1:8080/login?mode=setup) locally or visit `/login?mode=setup` on your HTTPS domain.
+- **Interactive setup** — Leave `ADMIN_USERNAME` and `ADMIN_PASSWORD` blank. Set `SETUP_TOKEN` in `.env` to a long random secret before startup, or leave it blank and read the generated one-time token with `docker compose exec -T lingualab cat /data/.setup_token`. Keep the token private until setup finishes. Open [the setup form](http://127.0.0.1:8080/login?mode=setup) locally or visit `/login?mode=setup` on your HTTPS domain.
   1. Select the target and native languages first.
   2. Review the publication title and fixed subtitle. For a built-in target, leave **Add example lessons automatically** checked to start with that language's lessons, or clear it to start with an empty library.
   3. Enter the token, owner username, and a password of at least 8 characters.
@@ -253,15 +253,12 @@ You have three reliable ways to handle this on a VPS:
 
 ### Solution 1: Upload `cookies.txt` in `/studio` (Most Common)
 
-1. Open an **incognito / private browser window** and sign into a **dedicated secondary YouTube account** (avoid using your primary personal Google account).
-2. Visit `https://www.youtube.com/robots.txt` in the same tab so cookies stay fresh, then export cookies in **Netscape format** (`cookies.txt`) using a reputable local-only browser extension (such as *Get cookies.txt LOCALLY*) or locally via:
-   ```bash
-   yt-dlp --cookies-from-browser chrome --cookies cookies.txt --skip-download "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
-   ```
-3. Immediately close the incognito window (so the session doesn't get rotated out while active).
-4. In Lingua Lab, open `/studio` -> **Settings** -> **YouTube Cookies** and upload the contents of `cookies.txt`.
-   - The server writes it atomically to `/data/cookies.txt` with `0600` permissions and passes `--cookies /data/cookies.txt` to `yt-dlp`.
-   - You can delete or rotate it anytime from the same panel.
+Use a dedicated browser profile for YouTube. Keep the export outside the repository. The [yt-dlp FAQ](https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp) explains that exporting browser cookies with the CLI can include every site in that profile, even when a single video URL is specified.
+
+1. Use a local export tool that lets you select only YouTube cookies in Netscape format. If you cannot limit the export to YouTube, skip this option.
+2. Check the domain column locally, including any `#HttpOnly_` entries. Do not upload a file containing unrelated domains.
+3. On your own trusted instance, use localhost or HTTPS to open **Studio → Site settings → YouTube Cookies**. Paste only the scoped export. The server stores it in `/data/cookies.txt` with permissions `0600`. Backups of this volume can include the file.
+4. Delete the temporary export after use. Remove the saved cookies from Studio when you no longer need them.
 
 ### Solution 2: Route `yt-dlp` Through a Proxy (`YTDLP_PROXY`)
 
@@ -388,7 +385,7 @@ Use a fresh destination with no existing `lingualab_data` volume. Leave the sour
 
 The temporary ownership repair handles changes in the image's numeric user ID. The app runs as `lingualab`. For Caddy, use `docker compose --profile https up -d` in the last step. Once `/api/health` returns HTTP 200, log in and verify your lessons and audio before retiring the original data.
 
-Individual learners can also export and import their own learning state as `FullBackupExport` JSON in the web UI.
+The web UI can export `FullBackupExport` JSON with course content and, for signed-in learners, personal study data. Keep it private. The current web UI has no JSON restore action. Use the full volume backup above to recover a site including its media.
 
 ---
 

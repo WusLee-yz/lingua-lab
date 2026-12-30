@@ -5,7 +5,7 @@
   import TopNav from '../shared/TopNav.svelte';
   import { formatMonthDay, formatMonthGroup, formatPair } from '../../lib/format';
   import { t, type TranslationKey } from '../../lib/i18n';
-  import { getLanguageProfile, getPublication, uiLocaleStore } from '../../lib/languages';
+  import { getLanguageProfile, getPublication, languageTag, uiLocaleStore } from '../../lib/languages';
   import {
     buildLessonUrl, createListViewGuard, loadListViewState, saveListViewState, viewIdentityKey,
   } from '../../lib/navigation';
@@ -65,9 +65,6 @@
   );
   const chronological = $derived([...lessons].sort((a, b) => b.date.localeCompare(a.date)));
   const topics = $derived([...new Set(lessons.map(lesson => lesson.topic).filter(Boolean))].sort());
-  function langShort(code: string): string {
-    return code.split('-')[0].toUpperCase();
-  }
 
   function fontClassFor(lesson: LessonSummary): string {
     const family = getLanguageProfile(getTargetLang(lesson), $store.siteConfig.profiles).fontFamily;
@@ -305,7 +302,7 @@
               {@const sourceBadge = mediaSourceBadge(lesson)}
               <tr class="lesson max-md:min-h-[62px] max-md:px-4 max-md:py-3 max-md:text-[10.5px]">
                 <td class="font-mono-tab text-[12px]">
-                  <time datetime={lesson.date}>{formatMonthDay(lesson.date)}</time>
+                  <time datetime={lesson.date}>{formatMonthDay(lesson.date, isSelfHost ? uiLocale : undefined)}</time>
                 </td>
                 <td class="identifier font-mono-tab text-[12px]">{lesson.id}</td>
                 <td class="headline">
@@ -313,7 +310,7 @@
                     href={buildLessonUrl({ type: lesson.type, id: lesson.id, from: 'archive' })}
                     onclick={() => remember(lesson.id)}>
                     {#if availableLangs.length > 1}
-                      <span class="lang-pill font-mono-tab text-[10px] shrink-0">{langShort(lessonLang)}</span>
+                      <span class="lang-pill font-mono-tab text-[10px] shrink-0">{languageTag(lessonLang)}</span>
                     {/if}
                     <span class={`${fontClassFor(lesson)} max-md:text-[14.5px] max-md:leading-[1.45] max-md:line-clamp-2 md:text-[15px] md:truncate`} lang={lessonLang} dir={lessonProf.direction} title={lesson.title || lesson.leadText}>
                       {lesson.title || lesson.leadText}
@@ -429,14 +426,12 @@
   .lesson a:focus-visible::after { outline: 1px solid var(--ink-primary); outline-offset: -1px; }
   .example { color: var(--ink-secondary); }
   .lang-pill, .source-pill {
-    padding: 1px 5px;
-    border: 1px solid var(--rule-soft);
+    min-width: 2ch;
     color: var(--ink-secondary);
     letter-spacing: 0.04em;
     line-height: 1.3;
   }
   .lang-pill {
-    border-color: var(--ink-primary);
     color: var(--ink-primary);
     font-weight: 600;
   }
@@ -454,7 +449,6 @@
       border-top: 1px solid var(--ink-primary);
     }
     .types button { min-height: 44px; padding: 0; }
-    .types button + button { border-left: 1px solid var(--ink-primary); }
     table, tbody, tbody tr:first-child { display: block; }
     th.month:first-child:last-child {
       display: grid;

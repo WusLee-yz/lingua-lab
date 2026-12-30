@@ -1,6 +1,6 @@
 <script lang="ts">
   import { isUiLocale, setUiLocale, t, UI_LOCALES } from '../../lib/i18n';
-  import { getLanguageProfile, getPublication, uiLocaleStore } from '../../lib/languages';
+  import { getPublication, languageFilterName, languageTag, uiLocaleStore } from '../../lib/languages';
   import type { MoeAuthState, SiteConfig, SyncIndicatorState, UiLocale } from '../../lib/types';
   import SyncBadge from './SyncBadge.svelte';
 
@@ -59,18 +59,14 @@
     isSelfHost ? t('common.languageFilter', uiLocale) : uiLocale === 'en' ? 'Language filter' : '语言筛选',
   );
 
-  function langLabel(code: string): string {
-    return code.split('-')[0].toUpperCase();
-  }
-
-  function langTitle(code: string): string {
-    const profile = getLanguageProfile(code, siteConfig?.profiles);
-    return `${profile.nativeName} (${profile.code.toUpperCase()})`;
-  }
+  const editions = $derived((availableLangs ?? []).map(code => ({
+    code, tag: languageTag(code), name: languageFilterName(code, uiLocale, siteConfig?.profiles),
+  })));
 </script>
 
 <header
   class:selfhost-header={isSelfHost}
+  class:studio-header={active === 'studio'}
   class="w-full sticky top-0 z-30 min-h-[calc(44px+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] md:static md:z-auto md:min-h-0 md:h-[var(--topbar-h)] md:pt-0 md:px-5 bg-[var(--bg-paper)] border-b border-[var(--ink-primary)] flex items-stretch justify-between md:grid md:grid-cols-[1fr_auto_1fr] md:items-center select-none"
 >
   <!-- Left: Running folio publication masthead matching Today's broadsheet nameplate -->
@@ -117,10 +113,10 @@
   </nav>
 
   <!-- Right: Optional multi-language filter, self-hosted utilities, and hardware Sync cell -->
-  <div class="border-l border-[var(--ink-primary)] md:border-l-0 flex items-center self-stretch md:h-full md:justify-self-end">
+  <div class="flex items-center self-stretch md:h-full md:justify-self-end">
     {#if showLangSwitcher && availableLangs && onSelectLang}
       <div
-        class="hidden md:inline-flex items-center border border-[var(--rule-soft)] mr-2.5 h-[26px]"
+        class="hidden md:inline-flex items-center mr-2.5 h-[26px]"
         class:edition-buttons={isSelfHost}
         role="group"
         aria-label={languageFilterLabel}
@@ -141,21 +137,22 @@
         >
           {chrome.sections.all}
         </button>
-        {#each availableLangs as code (code)}
+        {#each editions as { code, tag, name } (code)}
           {@const selected = activeLang === code}
           <button
             type="button"
             value={code}
             aria-pressed={selected}
-            title={langTitle(code)}
+            aria-label={name}
+            title={name}
             onclick={() => onSelectLang(selected ? null : code)}
-            class="font-mono-tab text-[10.5px] tracking-[0.04em] h-full px-2 border-l border-[var(--rule-soft)] transition-colors duration-[var(--motion-mechanical)] ease-linear"
+            class="font-mono-tab text-[10.5px] tracking-[0.04em] h-full px-2 transition-colors duration-[var(--motion-mechanical)] ease-linear"
             class:bg-[var(--ink-primary)]={selected}
             class:text-[var(--bg-paper)]={selected}
             class:text-[var(--ink-secondary)]={!selected}
             class:hover:text-[var(--ink-primary)]={!selected}
           >
-            {langLabel(code)}
+            {tag}
           </button>
         {/each}
       </div>
@@ -167,11 +164,11 @@
         value={activeLang ?? ''}
         onchange={(e) => onSelectLang(e.currentTarget.value || null)}
         class:font-mono-tab={!isCjkUi}
-        class="select-compact md:hidden text-[11px] self-stretch md:self-center pl-2 pr-6 border-r border-[var(--rule-soft)] text-[var(--ink-primary)] bg-[var(--bg-paper)]"
+        class="select-compact md:hidden text-[11px] self-stretch md:self-center pl-2 pr-6 text-[var(--ink-primary)] bg-[var(--bg-paper)]"
       >
         <option value="">{chrome.sections.all}</option>
-        {#each availableLangs as code (code)}
-          <option value={code}>{langLabel(code)}</option>
+        {#each editions as { code, tag, name } (code)}
+          <option value={code} aria-label={name} title={name}>{tag}</option>
         {/each}
       </select>
     {/if}
@@ -188,7 +185,7 @@
         }}
         class:font-zh-ui={isCjkUi}
         class:font-mono-tab={!isCjkUi}
-        class="self-center select-compact h-[34px] md:h-[26px] pl-2 pr-6 mx-2 md:ml-0 border border-[var(--rule-soft)] text-[11px] bg-[var(--bg-paper)] text-[var(--ink-primary)] hover:border-[var(--ink-primary)] hover:bg-[var(--bg-inset)] transition-colors duration-[var(--motion-mechanical)] ease-linear"
+        class="self-center select-compact h-[34px] md:h-[26px] pl-2 pr-6 mx-2 md:ml-0 text-[11px] bg-[var(--bg-paper)] text-[var(--ink-primary)] hover:bg-[var(--bg-inset)] transition-colors duration-[var(--motion-mechanical)] ease-linear"
       >
         {#each UI_LOCALES as locale (locale.code)}
           <option value={locale.code} lang={locale.htmlLang} title={locale.nativeName}>{locale.shortLabel}</option>
@@ -233,7 +230,7 @@
           href={item.href}
           aria-current={isActive ? 'page' : undefined}
           class:font-mono-tab={!isSelfHost}
-          class="text-[12px] flex items-center justify-center min-h-[calc(var(--mobile-tabbar-h)+var(--safe-bottom))] pb-[env(safe-area-inset-bottom,0px)] border-r border-[var(--ink-primary)] last:border-r-0"
+          class="text-[12px] flex items-center justify-center min-h-[calc(var(--mobile-tabbar-h)+var(--safe-bottom))] pb-[env(safe-area-inset-bottom,0px)] text-center [overflow-wrap:anywhere]"
           class:bg-[var(--ink-primary)]={isActive}
           class:text-[var(--bg-paper)]={isActive}
           class:text-[var(--ink-primary)]={!isActive}
@@ -255,7 +252,7 @@
 
   @media (width < 440px) {
     .selfhost-header .publication-title {
-      padding-inline: 8px;
+      padding-inline: 1rem 4px;
       font-size: 16px;
     }
 
@@ -284,7 +281,6 @@
     .edition-select {
       display: block;
       height: 26px;
-      border: 1px solid var(--rule-soft);
       margin-right: 8px;
     }
   }
@@ -293,5 +289,10 @@
     .compact-nav { gap: 12px; font-size: 13px; }
     .selfhost-header { padding-inline: 12px; }
     .selfhost-header .publication-title { font-size: 18px; }
+  }
+  @media (width >= 768px) {
+    .selfhost-header.studio-header {
+      padding-inline: max(1.5rem, calc((100% - 1200px) / 2 + 1.5rem));
+    }
   }
 </style>

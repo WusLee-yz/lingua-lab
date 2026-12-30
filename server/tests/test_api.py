@@ -6,7 +6,7 @@ from unittest.mock import Mock
 import pytest
 
 from conftest import make_test_wav_bytes
-from lingualab_server import importers, worker
+from lingualab_server import examples, importers, worker
 from lingualab_server.asr import AcquisitionError
 from lingualab_server.db import track_pending_media
 from lingualab_server.profiles import load_profiles, save_profile
@@ -85,6 +85,7 @@ def test_setup_starter_examples(client, language, options, expected):
         "defaultTargetLang": language, **options,
     })
     assert response.status_code == 201
+    assert "seedWarning" not in response.json()
     assert client.get("/api/auth/me").json()["role"] == "owner"
     assert client.app.state.setup_token is None and not db.setup_token.exists()
     assert client.get("/api/config").json()["defaultTargetLang"] == language
@@ -99,6 +100,38 @@ def test_setup_starter_examples(client, language, options, expected):
         assert lesson["targetLang"] == "ja" and lesson["isExample"] is True
     else:
         assert index.status_code == 404
+
+
+def test_setup_keeps_session_and_allows_seed_retry_if_audio_write_fails(client, monkeypatch, caplog):
+    db = client.app.state.db
+    credentials = {
+        "username": "owner", "password": "owner-password", "setupToken": db.setup_token.read_text(),
+        "defaultTargetLang": "en", "seedExamples": True,
+    }
+    with monkeypatch.context() as patch:
+        patch.setattr(examples, "atomic_write", Mock(side_effect=OSError("private media path")))
+        response = client.post("/api/auth/setup", json=credentials)
+    assert response.status_code == 201
+    assert response.json()["user"]["role"] == "owner"
+    assert response.json()["seedWarning"] == "seed_examples_failed"
+    assert response.json()["seededExamples"] == []
+    assert "private media path" not in response.text + caplog.text
+    assert client.get("/api/auth/me").json()["role"] == "owner"
+    assert client.app.state.setup_token is None and not db.setup_token.exists()
+    assert client.post("/api/auth/setup", json=credentials).status_code == 409
+    for key in ("index", "grammar-rules", "lesson/R-001"):
+        assert client.get(f"/api/kv/app/content/{key}").status_code == 404
+    retry = client.post("/api/studio/examples/seed", json={"languages": ["en"]})
+    assert retry.json()["seeded"] == ["R-001", "EP-01"]
+    assert client.get(f"/api/media/{examples.EXAMPLE_AUDIO_FILENAME}").status_code == 200
+
+
+def test_empty_starter_selection_is_a_noop(owner_client):
+    path = "/api/studio/examples/seed"
+    response = owner_client.post(path, json={"languages": []})
+    assert response.status_code == 200 and response.json() == {"ok": True, "seeded": []}
+    assert owner_client.get("/api/kv/app/content/index").status_code == 404
+    assert len(owner_client.post(path, json={}).json()["seeded"]) == 6
 
 
 def _failed_job(db, kind, payload, *, target="ja"):

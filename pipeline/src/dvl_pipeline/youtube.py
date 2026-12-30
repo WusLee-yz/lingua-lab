@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from xml.etree import ElementTree
 
-from .config import CHANNEL_ID, tool_env
+from .config import tool_env
 from .errors import RetryableAcquisitionError, SourceUnavailableError
 from .models import TranscriptUnit, Tweet, Video
 
@@ -99,9 +99,11 @@ def _discover_flat_playlist(channel_id: str, limit: int = 15) -> list[Video]:
     return videos
 
 
-def discover(channel_id: str = CHANNEL_ID, attempts: int = 2) -> list[Video]:
+def discover(channel_id: str, attempts: int = 2) -> list[Video]:
     import httpx
 
+    if not re.fullmatch(r"UC[\w-]{22}", channel_id, re.ASCII):
+        raise SourceUnavailableError("Set DVL_CHANNEL_ID to the YouTube channel ID before running the feed.")
     url = FEED.format(channel_id=channel_id)
     for attempt in range(max(1, attempts)):
         try:

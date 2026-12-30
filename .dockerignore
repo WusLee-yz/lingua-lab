@@ -23,7 +23,17 @@ server/data
 # Runtime data, secrets & local overrides
 data
 .local-*-data
-cookies.txt
+**/cookies.txt
+**/.setup_token
+**/*.db
+**/*.db-*
+**/x_cookies.json
+**/twitterapi_key
+**/*-lab-backup-*.json
+**/lingualab-vocab-*.tsv
+backup
+lingualab-backups
+*.tar.gz
 .env
 .env.*
 *.sqlite*

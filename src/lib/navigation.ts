@@ -5,7 +5,15 @@
 // ============================================================================
 
 import { getTargetLanguageChrome } from './languages';
-import type { MoeAuthState } from './types';
+import { getTargetLang } from './schema-compat';
+import type { LanguagePair, MoeAuthState } from './types';
+
+// A linked item can temporarily override a conflicting filter on this page.
+// Opening a link should never persist a different language or narrow "All".
+export function listLanguage(preferred: string | null, available: string[], linked?: LanguagePair): string | null {
+  if (!preferred || !available.includes(preferred)) return null;
+  return linked ? getTargetLang(linked) : preferred;
+}
 
 export type ReturnOrigin = 'today' | 'archive' | 'vocabulary' | 'grammar';
 
