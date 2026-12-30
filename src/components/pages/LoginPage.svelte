@@ -47,7 +47,7 @@
 
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { languageLabel, getUiLocale, isUiLocale, setUiLocale, subscribeUiLocale, t, UI_LOCALES } from '../../lib/i18n';
+  import { languageLabel, resolveUiLocaleFromLang, getUiLocale, isUiLocale, setUiLocale, subscribeUiLocale, t, UI_LOCALES } from '../../lib/i18n';
   import {
     BUILTIN_LANGUAGE_PROFILES, getPublication, getTargetLanguagePublication, isDefaultSiteTitle, syncUiLocaleToNativeLang,
   } from '../../lib/languages';
@@ -688,7 +688,7 @@
                     <input id="setup-seed-examples" name="seedExamples" type="checkbox" bind:checked={setupSeedExamples} class="mt-0.5 accent-[var(--ink-primary)]" />
                     <span>
                       <span class="block font-medium text-[var(--ink-primary)]">{t('auth.seedExamples', uiLocale)}</span>
-                      <span class="block text-[12px] text-[var(--ink-secondary)] mt-0.5">{t('auth.seedExamplesHint', uiLocale)}</span>
+                      <span class="block text-[12px] text-[var(--ink-secondary)] mt-0.5">{t(setupSeedExamples && !resolveUiLocaleFromLang(setupNativeLang) ? 'auth.starterFallback' : 'auth.seedExamplesHint', uiLocale)}</span>
                     </span>
                   </label>
                 {/if}

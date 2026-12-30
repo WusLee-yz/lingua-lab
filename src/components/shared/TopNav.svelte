@@ -71,6 +71,7 @@
 
 <header
   class:selfhost-header={isSelfHost}
+  class:studio-header={active === 'studio'}
   class="w-full sticky top-0 z-30 min-h-[calc(44px+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] md:static md:z-auto md:min-h-0 md:h-[var(--topbar-h)] md:pt-0 md:px-5 bg-[var(--bg-paper)] border-b border-[var(--ink-primary)] flex items-stretch justify-between md:grid md:grid-cols-[1fr_auto_1fr] md:items-center select-none"
 >
   <!-- Left: Running folio publication masthead matching Today's broadsheet nameplate -->
@@ -292,5 +293,10 @@
     .compact-nav { gap: 12px; font-size: 13px; }
     .selfhost-header { padding-inline: 12px; }
     .selfhost-header .publication-title { font-size: 18px; }
+  }
+  @media (width >= 768px) {
+    .selfhost-header.studio-header {
+      padding-inline: max(1.5rem, calc((100% - 1200px) / 2 + 1.5rem));
+    }
   }
 </style>

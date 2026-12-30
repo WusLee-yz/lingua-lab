@@ -2,7 +2,7 @@ import { build } from 'esbuild';
 import { compile } from 'svelte/compiler';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createDefaultSiteConfig } from '../src/lib/adapter';
-import { t, type TranslationKey } from '../src/lib/i18n';
+import { languageLabel, t, type TranslationKey } from '../src/lib/i18n';
 import { BUILTIN_LANGUAGE_PROFILES } from '../src/lib/languages';
 import type { SelfHostStudioClient } from '../src/lib/selfhost-client';
 import type { LabSnapshot } from '../src/lib/sync-store';
@@ -847,6 +847,18 @@ describe('LoginPage SSR', () => {
     expect(html).not.toContain('role="tablist"');
   });
 
+  it('mentions English fallback for an unsupported explanation language during setup', () => {
+    const html = ui.render(ui.LoginPage, {
+      props: {
+        initialLocale: 'fr', initialMode: 'setup',
+        initialSnapshot: { initialized: true, auth: guestAuth,
+          siteConfig: { ...selfhostConfig, needsSetup: true, defaultTargetLang: 'en', defaultNativeLang: 'ko' } },
+      },
+    }).body;
+    expect(html).toContain(t('auth.starterFallback', 'fr'));
+    expect(html).not.toContain(t('auth.seedExamplesHint', 'fr'));
+  });
+
   it('omits starter examples for a custom target language', () => {
     const ko = { ...BUILTIN_LANGUAGE_PROFILES[0], code: 'ko', name: 'Korean', nativeName: '한국어' };
     const html = ui.render(ui.LoginPage, {
@@ -1495,9 +1507,10 @@ describe('StudioPage SSR', () => {
       },
     }).body;
     expect(jobsHtml).toContain(t('studio.examples', 'en'));
-    for (const code of ['de', 'en', 'ja', 'fr', 'es']) {
-      expect(jobsHtml).toContain(`>${code}<`);
+    for (const profile of BUILTIN_LANGUAGE_PROFILES) {
+      expect(jobsHtml).toContain('>' + languageLabel(profile, 'en') + '<');
     }
+    expect(jobsHtml).not.toContain('English · English');
     expect(jobsHtml).toContain('AUTO-POLL 3S');
     expect(jobsHtml).toContain('HTTP 403 Forbidden from upstream feed');
     expect(jobsHtml).toContain('Energiewende im Alltag');

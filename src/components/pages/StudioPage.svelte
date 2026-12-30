@@ -281,7 +281,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import TopNav from '../shared/TopNav.svelte';
   import { inspectCookieFile } from '../../lib/cookie-file';
-  import { languageLabel, getUiLocale, subscribeUiLocale, t } from '../../lib/i18n';
+  import { languageLabel, resolveUiLocaleFromLang, getUiLocale, subscribeUiLocale, t } from '../../lib/i18n';
   import { BUILTIN_LANGUAGE_PROFILES, getPublication } from '../../lib/languages';
   import { getLabStore, type LabSnapshot } from '../../lib/sync-store';
   import type {
@@ -2586,20 +2586,22 @@
           <div class="py-5 space-y-4">
             <p class="text-[13px] text-[var(--ink-secondary)]">
               {local(
-                '一键写入 5 种内置语言的示例阅读与听力课程用于体验或演示，可随时一键清理。',
-                'Try sample lessons in any of the five built-in languages. You can remove all examples at once.',
-                '5 つの言語のサンプル教材を試せます。サンプルは一括削除できます。',
-                'Essayez des cours dans les cinq langues intégrées. Vous pouvez supprimer tous les exemples en une fois.',
-                'Prueba lecciones en los cinco idiomas incluidos. Puedes borrar todos los ejemplos a la vez.',
-                'Probiere Beispiellektionen in den fünf integrierten Sprachen aus. Du kannst alle Beispiele auf einmal entfernen.',
+                '五种语言都有精读课，英语另含精听课。',
+                'Each language includes a reading lesson. English also includes listening.',
+                '各言語に読解教材があります。英語にはリスニング教材もあります。',
+                'Chaque langue propose une lecture. L’anglais propose aussi une écoute.',
+                'Todos los idiomas incluyen lectura. El inglés también incluye un ejercicio de escucha.',
+                'Für jede Sprache gibt es einen Lesetext, für Englisch auch eine Hörübung.',
               )}
+              {#if !resolveUiLocaleFromLang(settings?.defaultNativeLang ?? siteConfig.defaultNativeLang)}
+                {t('auth.starterFallback', uiLocale)}
+              {/if}
             </p>
             <div class="flex flex-wrap gap-3">
               {#each BUILTIN_LANGUAGE_PROFILES as prof (prof.code)}
-                <label class="inline-flex items-center gap-2 px-3 py-2 border border-[var(--rule-soft)] bg-[var(--bg-focus)] cursor-pointer text-[13px]">
+                <label class="inline-flex items-center gap-2 py-2 cursor-pointer text-[13px]">
                   <input type="checkbox" bind:checked={exampleLangs[prof.code]} class="studio-check" />
-                  <span class="font-mono-tab text-[11px] uppercase">{prof.code}</span>
-                  <span>{prof.nativeName}</span>
+                  <span>{languageLabel(prof, uiLocale)}</span>
                 </label>
               {/each}
             </div>

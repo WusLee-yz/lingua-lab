@@ -167,6 +167,8 @@ docker build -t lingualab:dev .
 
 ## 5. Pull Request Guidelines
 
+To check staged changes for secrets, run `pre-commit install` from the repository root after installing [pre-commit](https://pre-commit.com/). This enables the pinned Gitleaks hook in your local checkout. With the Gitleaks binary installed, run `gitleaks git --pre-commit --redact --staged` for a one-time check.
+
 - **Keep changes focused**: Prefer small, self-contained PRs with a clear description of the problem and solution.
 - **Preserve Schema v1 compatibility**: Never break reading legacy MoEngine German KV records (`textDe`, `translationZh`, `meaningZh`, `youtubeId` without `media`, omitted `targetLang`/`nativeLang`). Refer to [SCHEMA.md](SCHEMA.md).
 - **Add tests**: Cover new API routes, importer edge cases, language rules, or schema normalizers with `pytest` or `vitest` tests.

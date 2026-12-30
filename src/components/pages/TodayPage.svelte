@@ -7,7 +7,7 @@
     buildLast14Days, formatMastheadDate, formatMonthDay, toLocalYmd,
   } from '../../lib/format';
   import { isCardDue } from '../../lib/fsrs';
-  import { isUiLocale, setUiLocale, t, UI_LOCALES } from '../../lib/i18n';
+  import { languageLabel, isUiLocale, setUiLocale, t, UI_LOCALES } from '../../lib/i18n';
   import { getLanguageProfile, getPublication, uiLocaleStore } from '../../lib/languages';
   import { buildLessonUrl } from '../../lib/navigation';
   import { getTargetLang } from '../../lib/schema-compat';
@@ -480,7 +480,7 @@
               <button
                 type="button"
                 aria-pressed={activeLang === code}
-                title={`${prof.nativeName} (${prof.name})`}
+                title={languageLabel(prof, uiLocale)}
                 onclick={() => store.setActiveLang(activeLang === code ? null : code)}
               >
                 {langShort(code)}
@@ -1126,7 +1126,7 @@
 
   .leads h2 {
     text-align: center;
-    align-self: center;
+    align-self: start;
     font-size: clamp(30px, 3.15vw, 45px);
     line-height: 1.1;
     font-weight: 700;

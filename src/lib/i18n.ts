@@ -417,6 +417,14 @@ const messages = {
     'Añade ejemplos del idioma elegido. Puedes eliminarlos en Estudio.',
     'Beispiele für die gewählte Sprache hinzufügen. Du kannst sie im Studio entfernen.',
   ],
+  'auth.starterFallback': [
+    '这种母语暂无示例讲解，将使用英语。',
+    'Explanations for these examples will be in English.',
+    'この言語のサンプル解説は英語で表示されます。',
+    'Les explications de ces exemples seront en anglais.',
+    'Las explicaciones de estos ejemplos estarán en inglés.',
+    'Die Erklärungen zu diesen Beispielen erscheinen auf Englisch.',
+  ],
   'auth.seededExamples': [
     '已添加示例课程 · {count}',
     'Example lessons added · {count}',
