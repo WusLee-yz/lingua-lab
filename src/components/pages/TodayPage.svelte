@@ -1035,7 +1035,7 @@
 
   .notice-cta:hover {
     text-decoration: none;
-    background: var(--ink-secondary);
+    background: var(--signal-red);
   }
 
   .owner-banner {
@@ -1078,7 +1078,7 @@
 
   .owner-cta:hover {
     text-decoration: none;
-    background: var(--ink-secondary);
+    background: var(--signal-red);
   }
 
   /* ==================== Twin Front-Page Leads (Subgrid) ==================== */
@@ -1092,7 +1092,7 @@
   }
 
   .loading-lead { min-height: 340px; }
-  .loading-lead i { display: block; height: 1em; background: var(--rule-soft); opacity: .42; }
+  .loading-lead i { display: block; height: 1em; background: var(--bg-focus); }
   .loading-lead i:first-child { width: 25%; margin: 0 auto 22px; }
   .loading-lead i:nth-child(2) { width: 85%; height: 4.5em; margin: 0 auto 28px; }
   .loading-lead i:nth-child(3) { height: 6em; margin-bottom: 24px; }

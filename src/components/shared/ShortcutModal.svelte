@@ -190,7 +190,7 @@
           type="button"
           disabled={exporting}
           onclick={handleExportJson}
-          class="font-zh-ui text-[12px] font-medium px-3.5 py-1.5 bg-[var(--ink-primary)] text-[var(--bg-paper)] hover:bg-[var(--ink-secondary)] disabled:bg-[var(--ink-secondary)] transition-colors duration-[var(--motion-mechanical)] ease-linear"
+          class="font-zh-ui text-[12px] font-medium px-3.5 py-1.5 bg-[var(--ink-primary)] text-[var(--bg-paper)] enabled:hover:bg-[var(--signal-red)] disabled:bg-[var(--bg-focus)] disabled:text-[var(--ink-primary)] disabled:cursor-not-allowed transition-colors duration-[var(--motion-mechanical)] ease-linear"
         >
           {t(exporting ? 'shortcuts.exporting' : 'shortcuts.export', uiLocale)}
         </button>

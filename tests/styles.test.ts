@@ -30,6 +30,15 @@ function mediaStyles(query: string, source = globalStyles) {
 }
 
 describe('shared design tokens and motion', () => {
+  it('keeps the publication to its four original inks, including embedded SVG controls', () => {
+    const inks = ['#141414', '#C81E1E', '#F4F1EA', '#FFFFFF'];
+    const source = [tokens, globalStyles, ...['Today', 'Listening', 'Studio', 'Reading', 'Grammar', 'Vocabulary', 'Archive', 'Login'].map(pageStyles)].join('\n');
+    const colors = Array.from(source.matchAll(/(?:#|%23)([\da-f]{3,8})\b/gi), m => '#' + m[1].toUpperCase());
+    expect([...new Set(colors)].sort()).toEqual(inks);
+    expect(source).not.toMatch(/\b(?:rgba?|hsla?|oklch|color-mix)\(/i);
+    expect(declarations('::placeholder')).toMatchObject({ color: 'var(--ink-primary)', opacity: '1' });
+  });
+
   it('loads the optical-size and weight axes in both Literata styles and all four Japanese serif weights', () => {
     expect(globalStyles).toContain('@import "@fontsource-variable/literata/standard.css";');
     expect(globalStyles).toContain('@import "@fontsource-variable/literata/standard-italic.css";');
@@ -58,9 +67,9 @@ describe('shared design tokens and motion', () => {
     }
   });
 
-  it('uses solid unreached bars and muted peek triggers with red hover and hold states', () => {
+  it('uses solid unreached bars and plain peek triggers with red hover and hold states', () => {
     const bar = declarations('.unreached-bar');
-    expect(bar['background-color']).toBe('var(--rule-soft)');
+    expect(bar['background-color']).toBe('var(--bg-focus)');
     expect(bar).not.toHaveProperty('opacity');
     expect(declarations('.peek-trigger').color).toBe('var(--ink-secondary)');
     expect(declarations('.peek-trigger:hover').color).toBe('var(--signal-red)');
@@ -156,14 +165,27 @@ describe('broadsheet and lesson titles', () => {
 });
 
 describe('page controls', () => {
-  it('replaces the native select arrow with an inset SVG and mutes disabled controls', () => {
+  it('keeps the two levels of listening controls free of adjacent solid fills', () => {
+    const css = pageStyles('Listening');
+    expect(declarations('.audio-deck', css).background).toBe('var(--bg-focus)');
+    const mode = declarations('.mobile-modes button[aria-pressed="true"]', css);
+    const display = declarations('.submodes button[aria-pressed="true"]', css);
+    expect(mode['text-decoration']).toBe('underline');
+    expect(display.color).toBe('var(--signal-red)');
+    for (const styles of [mode, display]) {
+      expect(styles).not.toHaveProperty('background');
+      expect(styles).not.toHaveProperty('background-color');
+    }
+  });
+
+  it('replaces the native select arrow with an inset SVG and omits it for disabled controls', () => {
     expect(declarations('select')).toMatchObject({
       appearance: 'none', '-webkit-appearance': 'none',
       'background-image': expect.stringMatching(/data:image\/svg\+xml,.*stroke='%23141414'/),
       'background-repeat': 'no-repeat', 'background-position': 'right 10px center',
       'background-size': '10px 6px', 'padding-right': '30px',
     });
-    expect(declarations('select:disabled')['background-image']).toContain("stroke='%23645F56'");
+    expect(declarations('select:disabled')['background-image']).toBe('none');
     expect(declarations('.select-compact')).toMatchObject({
       'background-position': 'right 6px center', 'background-size': '8px 5px', 'padding-right': '22px',
     });

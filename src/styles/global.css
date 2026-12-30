@@ -105,7 +105,42 @@
   }
 
   select:disabled {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23645F56' stroke-width='1.4'/%3E%3C/svg%3E");
+    background-image: none;
+    cursor: not-allowed;
+  }
+
+  ::placeholder {
+    color: var(--ink-primary);
+    font-style: italic;
+    opacity: 1;
+  }
+
+  ::selection {
+    background: var(--ink-primary);
+    color: var(--bg-focus);
+  }
+
+  :focus-visible { outline-color: var(--ink-primary); }
+  input, select, textarea, button { accent-color: var(--ink-primary); }
+  button:disabled, input:disabled, textarea:disabled, select:disabled {
+    -webkit-text-fill-color: currentColor;
+    opacity: 1;
+  }
+
+  @media (forced-colors: none) {
+    input[type="checkbox"] {
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      flex: none;
+      border: 1px solid var(--ink-primary);
+      background-color: var(--bg-focus);
+    }
+
+    input[type="checkbox"]:checked {
+      background-color: var(--ink-primary);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 8 3 3 7-7' fill='none' stroke='%23FFFFFF' stroke-width='2'/%3E%3C/svg%3E");
+    }
   }
 
   .font-de,
@@ -301,13 +336,12 @@ select.select-compact[dir="rtl"] {
   clip-path: inset(0 0 0 100%);
 }
 
-/* Staggered line bars with ~38% matte ink dot-matrix */
+/* Staggered rows of ink dots */
 .m1-dot-bar {
   height: 12px;
   background-color: var(--ink-primary);
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Ccircle cx='1' cy='1' r='1'/%3E%3C/svg%3E");
   mask-repeat: repeat;
-  opacity: 0.38;
 }
 
 /* Keep the resting colors below the mobile active utilities in the cascade. */
@@ -360,10 +394,10 @@ select.select-compact[dir="rtl"] {
   }
 }
 
-/* Unreached queue placeholder bar (solid muted grey, distinct from M1 dots) */
+/* Unreached queue placeholder on the paper surface */
 .unreached-bar {
   height: 9px;
-  background-color: var(--rule-soft);
+  background-color: var(--bg-focus);
 }
 
 /* ============================================================================
@@ -372,10 +406,10 @@ select.select-compact[dir="rtl"] {
 
 @keyframes sync-led-pulse {
   0%, 100% {
-    opacity: 1;
+    transform: scale(1);
   }
   50% {
-    opacity: 0.28;
+    transform: scale(.65);
   }
 }
 
@@ -515,7 +549,7 @@ select.select-compact[dir="rtl"] {
 }
 
 .list-row-selectable:hover {
-  background-color: var(--bg-inset);
+  background-color: var(--bg-focus);
 }
 
 .list-row-selectable[data-selected="true"] {
@@ -534,9 +568,9 @@ select.select-compact[dir="rtl"] {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--rule-soft);
+  background: var(--ink-primary);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--ink-secondary);
+  background: var(--signal-red);
 }

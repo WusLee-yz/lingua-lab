@@ -770,7 +770,7 @@
               <button
                 type="submit"
                 disabled={submitting}
-                class="w-full min-h-[44px] mt-2 bg-[var(--ink-primary)] text-[var(--bg-paper)] hover:bg-[var(--signal-red)] disabled:bg-[var(--ink-secondary)] font-mono-tab text-[12px] uppercase tracking-[0.1em] transition-colors duration-[var(--motion-mechanical)] ease-linear"
+                class="w-full min-h-[44px] mt-2 bg-[var(--ink-primary)] text-[var(--bg-paper)] enabled:hover:bg-[var(--signal-red)] disabled:bg-[var(--bg-focus)] disabled:text-[var(--ink-primary)] disabled:cursor-not-allowed font-mono-tab text-[12px] uppercase tracking-[0.1em] transition-colors duration-[var(--motion-mechanical)] ease-linear"
               >
                 {submitting ? t('auth.creatingAccount', uiLocale) : t('auth.setup', uiLocale)}
               </button>
@@ -813,7 +813,7 @@
               <button
                 type="submit"
                 disabled={submitting}
-                class="w-full min-h-[44px] mt-2 bg-[var(--ink-primary)] text-[var(--bg-paper)] hover:bg-[var(--signal-red)] disabled:bg-[var(--ink-secondary)] font-mono-tab text-[12px] uppercase tracking-[0.1em] transition-colors duration-[var(--motion-mechanical)] ease-linear"
+                class="w-full min-h-[44px] mt-2 bg-[var(--ink-primary)] text-[var(--bg-paper)] enabled:hover:bg-[var(--signal-red)] disabled:bg-[var(--bg-focus)] disabled:text-[var(--ink-primary)] disabled:cursor-not-allowed font-mono-tab text-[12px] uppercase tracking-[0.1em] transition-colors duration-[var(--motion-mechanical)] ease-linear"
               >
                 {submitting ? t('auth.signingIn', uiLocale) : t('auth.login', uiLocale)}
               </button>
@@ -901,7 +901,7 @@
               <button
                 type="submit"
                 disabled={submitting}
-                class="w-full min-h-[44px] mt-2 bg-[var(--ink-primary)] text-[var(--bg-paper)] hover:bg-[var(--signal-red)] disabled:bg-[var(--ink-secondary)] font-mono-tab text-[12px] uppercase tracking-[0.1em] transition-colors duration-[var(--motion-mechanical)] ease-linear"
+                class="w-full min-h-[44px] mt-2 bg-[var(--ink-primary)] text-[var(--bg-paper)] enabled:hover:bg-[var(--signal-red)] disabled:bg-[var(--bg-focus)] disabled:text-[var(--ink-primary)] disabled:cursor-not-allowed font-mono-tab text-[12px] uppercase tracking-[0.1em] transition-colors duration-[var(--motion-mechanical)] ease-linear"
               >
                 {submitting ? t('auth.creatingAccount', uiLocale) : t('auth.register', uiLocale)}
               </button>

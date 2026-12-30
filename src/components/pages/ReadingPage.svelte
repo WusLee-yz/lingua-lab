@@ -679,11 +679,11 @@
     font: inherit;
     max-width: 100%;
     text-align: left;
-    text-decoration: underline dashed var(--rule-soft) 1px;
+    text-decoration: underline dotted var(--ink-primary) 1px;
     text-underline-offset: .2em;
     transition: text-decoration-color var(--fast), text-decoration-thickness var(--fast);
   }
-  .word:hover { text-decoration-color: var(--ink-primary); }
+  .word:hover { text-decoration-style: solid; }
   .word[data-linked="true"] { text-decoration: underline solid var(--signal-red) 2px; }
   .focused .word { transition: none; }
   .status {
@@ -701,7 +701,7 @@
     font-weight: 500;
     transition: background-color var(--mechanical);
   }
-  .status button:hover { background: var(--ink-secondary); }
+  .status button:hover { background: var(--signal-red); }
 
   aside { border-left: var(--rule); overflow-wrap: anywhere; }
   section + section { border-top: var(--rule); }
@@ -817,7 +817,7 @@
       min-width: 44px;
       min-height: 44px;
     }
-    .word:not([data-linked="true"]):hover { text-decoration-color: var(--rule-soft); }
+    .word:not([data-linked="true"]):hover { text-decoration-color: var(--ink-primary); }
 
     aside { border-left: 0; border-top: var(--rule); }
     .translation .heading { padding: 8px 0; }

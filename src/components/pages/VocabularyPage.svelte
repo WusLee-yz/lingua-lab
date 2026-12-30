@@ -1000,7 +1000,7 @@
     color: var(--bg-paper);
     outline-color: var(--bg-paper);
   }
-  .solid:disabled { color: var(--sync-idle); }
+  .solid:disabled { color: var(--ink-primary); background: var(--bg-paper); cursor: not-allowed; }
   .search { background: var(--bg-paper); border: 1px solid var(--rule-soft); }
   .search:focus-within { background: var(--bg-focus); border-color: var(--ink-primary); }
   .search input:focus, .columns:focus-visible { outline: none; }

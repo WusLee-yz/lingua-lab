@@ -864,7 +864,7 @@
     color: var(--bg-paper);
     outline-color: var(--bg-paper);
   }
-  .solid:disabled { color: var(--sync-idle); }
+  .solid:disabled { color: var(--ink-primary); background: var(--bg-paper); cursor: not-allowed; }
   .mastery { border: 1px solid var(--ink-primary); }
   .mastery button + button { border-left: 1px solid var(--ink-primary); }
   .mastery button:enabled:hover:not([aria-pressed="true"]) { background: var(--bg-inset); }

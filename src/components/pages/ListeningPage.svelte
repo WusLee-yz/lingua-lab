@@ -1781,9 +1781,7 @@
               onclick={() => mobileMatrixOpen = !mobileMatrixOpen}>
               {pair.replace('/', '/')} {mobileMatrixOpen ? '▴' : '▾'}
             </button>
-          {:else if mobile}
-            {#if !mobile}<span class="font-mono-tab">{pair.replace('/', ' / ')}{isSelfHost ? '' : ' SEGS'}</span>{/if}
-          {:else}
+          {:else if !mobile}
             <span class="font-mono-tab muted text-[11px]">{lesson.topic.toUpperCase()}</span>
           {/if}
         </div>
@@ -2304,6 +2302,7 @@
     font-weight: 500;
     letter-spacing: 0.04em;
   }
+  .console { --sync-idle: var(--bg-paper); }
   .transport { gap: clamp(14px, 1.8vw, 30px); padding-inline: var(--inset); }
   .console-meta {
     padding-right: var(--inset);
@@ -2325,7 +2324,7 @@
   .loop { border: 1px solid var(--bg-paper); height: 24px; width: 96px; font-size: 11px; }
   .speed { width: 48px; padding-block: 4px; }
   .play:not(:disabled):hover, .speed:hover { text-decoration: underline; text-underline-offset: 4px; }
-  .loop:hover { background: var(--ink-secondary); }
+  .loop:hover { background: var(--signal-red); }
   .console button[aria-pressed="true"] {
     color: var(--nts-bg);
     background: var(--bg-paper);
@@ -2367,8 +2366,8 @@
     width: 100%;
     padding: 18px var(--inset);
     border-bottom: var(--rule);
-    background: var(--nts-bg);
-    color: var(--bg-paper);
+    background: var(--bg-focus);
+    color: var(--ink-primary);
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -2383,13 +2382,11 @@
     gap: 10px;
     font-size: 11px;
     letter-spacing: 0.08em;
-    color: var(--sync-idle);
   }
   .audio-deck-badge {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    color: var(--bg-paper);
     font-weight: 600;
   }
   .audio-deck-badge .led-dot {
@@ -2404,7 +2401,6 @@
     font-size: 19px;
     line-height: 1.32;
     font-weight: 600;
-    color: var(--bg-paper);
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -2416,10 +2412,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding-top: 10px;
-    border-top: 1px solid #2A2A2A;
     font-size: 11px;
-    color: var(--sync-idle);
   }
   .audio-deck-fallback {
     min-height: 108px;
@@ -2431,8 +2424,8 @@
     font-size: 12px;
   }
   .audio-deck-fallback p { letter-spacing: 0.1em; }
-  .audio-deck-fallback button, .audio-deck-fallback a { border: 1px solid var(--bg-paper); padding: 5px 10px; }
-  .audio-deck-fallback button:hover, .audio-deck-fallback a:hover { background: var(--bg-paper); color: var(--nts-bg); }
+  .audio-deck-fallback button, .audio-deck-fallback a { border: var(--rule); padding: 5px 10px; }
+  .audio-deck-fallback button:hover, .audio-deck-fallback a:hover { background: var(--ink-primary); color: var(--bg-focus); }
   .fallback {
     height: 100%;
     display: flex;
@@ -2489,8 +2482,8 @@
   .tabs { flex: none; border-bottom: var(--rule); padding-inline: var(--inset); gap: 0; }
   .dictate-tabs { padding-top: 10px; }
   .tabs button:not(.peek-trigger):not(.close) { padding: 6px 14px; }
-  .tabs button:not(.peek-trigger):not(.close):hover, .submodes button:hover { background: var(--bg-focus); }
-  .tabs button[aria-pressed="true"]:not(.peek-trigger), .submodes button[aria-pressed="true"], .action.primary {
+  .tabs button:not(.peek-trigger):not(.close):hover { background: var(--bg-focus); }
+  .tabs button[aria-pressed="true"]:not(.peek-trigger), .action.primary {
     background: var(--ink-primary);
     color: var(--bg-paper);
   }
@@ -2545,7 +2538,7 @@
   }
   .matrix-cell {
     height: 36px;
-    border: 1px solid var(--rule-soft);
+    border: 1px dotted var(--ink-primary);
     background: var(--bg-paper);
     color: var(--ink-secondary);
     font-size: 12px;
@@ -2554,6 +2547,7 @@
     display: grid;
     place-items: center;
   }
+  .matrix-cell:not([data-status="empty"]) { border-style: solid; }
   .matrix-cell:hover { border-color: var(--ink-primary); color: var(--ink-primary); }
   .matrix-cell[data-status="passed"] {
     background: var(--ink-primary);
@@ -2595,7 +2589,7 @@
   .swatch { display: inline-block; width: 9px; height: 9px; border: 1px solid var(--rule-soft); }
   .swatch.passed { background: var(--ink-primary); border-color: var(--ink-primary); }
   .swatch.error { background: var(--bg-focus); border-color: var(--signal-red); }
-  .swatch.empty { background: var(--bg-paper); border-color: var(--rule-soft); }
+  .swatch.empty { background: var(--bg-focus); border: 1px dotted var(--ink-primary); }
 
   /* Compact left segment navigator (SHADOW & RETELL) */
   .seg-nav-list { list-style: none; margin: 0; padding: 0; }
@@ -2621,7 +2615,16 @@
 
   /* Right toolbar + LISTEN transcript */
   .toolbar { justify-content: space-between; padding-inline: var(--inset); gap: 10px; }
-  .submodes button { padding: 3px 13px; }
+  .submodes { gap: 20px; height: 100%; }
+  .submodes button { height: 100%; }
+  .submodes button:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .submodes button[aria-pressed="true"] {
+    color: var(--signal-red);
+    font-weight: 700;
+  }
+  @media (forced-colors: active) {
+    .submodes button[aria-pressed="true"] { text-decoration: underline; }
+  }
   .transcript { list-style: none; margin: 0; padding: 0; }
   .transcript li {
     display: grid;
@@ -2767,7 +2770,7 @@
     white-space: nowrap;
   }
   .action:enabled:hover { background: var(--bg-inset); }
-  .action.primary:enabled:hover { background: var(--ink-secondary); }
+  .action.primary:enabled:hover { background: var(--signal-red); }
   .action.primary:disabled { background: var(--rule-soft); color: var(--ink-secondary); border-color: var(--rule-soft); }
 
   /* SHADOW teleprompter stage specifics */
@@ -2882,7 +2885,7 @@
       grid-template-columns: 1fr 1fr minmax(88px, 2fr) 1fr minmax(54px, 1.3fr) minmax(46px, 1.15fr);
     }
     .mobile-transport button { height: 100%; min-width: 38px; }
-    .mobile-transport button:disabled { color: var(--sync-idle); }
+    .mobile-transport button:disabled { visibility: hidden; }
     .mobile-transport button:nth-child(-n+2), .mobile-transport button:nth-child(4) { font-size: 19px; }
     .play { width: auto; justify-content: center; gap: 6px; }
     .play:not(:disabled):hover { text-decoration: none; }
@@ -2901,17 +2904,27 @@
     .selfhost .breadcrumb > a.text-link { flex-shrink: 0; max-width: 32%; }
     .mobile-modes {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      min-height: 42px;
-      font-size: 12px;
+      min-height: 44px;
       font-weight: 500;
-      letter-spacing: 0.04em;
-      background: var(--bg-inset);
-      border-bottom: var(--rule);
+      background: var(--bg-paper);
+      grid-template-columns: repeat(4, auto);
+      justify-content: space-between;
+      padding-inline: var(--inset);
     }
-    .selfhost .mobile-modes { grid-template-columns: auto auto auto auto; }
-    .selfhost .mobile-modes button { font-size: clamp(11px, 2.8vw, 12px); letter-spacing: 0; padding-inline: 3px; overflow-wrap: anywhere; }
-    .mobile-modes button[aria-pressed="true"] { background: var(--ink-primary); color: var(--bg-paper); }
+    .mobile-modes button {
+      min-width: 44px;
+      font-size: clamp(11px, 3.25vw, 13px);
+      letter-spacing: 0;
+      overflow-wrap: anywhere;
+    }
+    .mobile-modes button:first-child { text-align: start; }
+    .mobile-modes button:last-child { text-align: end; }
+    .mobile-modes button[aria-pressed="true"] {
+      font-weight: 700;
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 6px;
+    }
 
     /* Clip the same inline frame to a sliver so collapsing never interrupts audio. */
     .video {
@@ -2919,7 +2932,7 @@
       max-height: min(56.25vw, 100dvh - env(safe-area-inset-top, 0px) - 250px);
       transition: max-height var(--motion-standard) var(--ease-standard);
     }
-    .video.collapsed { max-height: 1px; opacity: 0.01; pointer-events: none; }
+    .video.collapsed { max-height: 1px; opacity: 0; pointer-events: none; }
     .video-strip {
       flex: none;
       height: 32px;
@@ -2941,9 +2954,11 @@
     }
     .shadow-speeds { height: 40px; }
     .selfhost .aid-toggle { min-height: 32px; }
-    .toolbar { height: 40px; padding-inline: var(--inset); font-size: 11px; gap: 6px; background: var(--bg-paper); }
-    .submodes { height: 100%; }
-    .submodes button { height: 100%; min-width: 44px; padding: 0 9px; }
+    .toolbar { height: 44px; padding-inline: var(--inset); font-size: 12px; gap: 6px; background: var(--bg-paper); }
+    .submodes { gap: 4px; }
+    .submodes button { min-width: 44px; padding-inline: 6px; }
+    .submodes button:first-child { text-align: start; padding-inline-start: 0; }
+    .submodes button:hover { text-decoration: none; }
     .mobile-jump-btn {
       min-height: 32px;
       min-width: 56px;
@@ -3060,7 +3075,7 @@
       flex-direction: column;
       animation: slide-up var(--motion-standard) var(--ease-standard);
     }
-    .sheet::backdrop { background: rgb(20 20 20 / 22%); }
+    .sheet::backdrop { background: transparent; }
     .tabs { padding-inline: 0; }
     .tabs button:not(.peek-trigger):not(.close) { min-height: 44px; padding: 0 12px; }
     .tabs .peek-trigger[aria-pressed] { margin-left: auto; padding-inline: 6px; background: transparent; }

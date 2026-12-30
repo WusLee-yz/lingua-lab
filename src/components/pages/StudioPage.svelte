@@ -1978,7 +1978,7 @@
                         type="button"
                         disabled={!ytUrl.trim() || ytInspecting}
                         onclick={handleInspectYouTube}
-                        class="min-h-[40px] px-3 border border-[var(--ink-primary)] font-mono-tab text-[11px] tracking-[0.06em] enabled:hover:bg-[var(--ink-primary)] enabled:hover:text-[var(--bg-paper)] disabled:border-[var(--rule-soft)] disabled:text-[var(--ink-secondary)] transition-colors duration-[var(--motion-mechanical)] ease-linear"
+                        class="min-h-[40px] px-3 border border-[var(--ink-primary)] font-mono-tab text-[11px] tracking-[0.06em] enabled:hover:bg-[var(--ink-primary)] enabled:hover:text-[var(--bg-paper)] disabled:border-transparent disabled:cursor-not-allowed disabled:bg-[var(--bg-focus)] disabled:text-[var(--ink-primary)] transition-colors duration-[var(--motion-mechanical)] ease-linear"
                       >
                         {ytInspecting ? t('studio.inspecting', uiLocale) : t('studio.inspectYouTube', uiLocale)}
                       </button>
@@ -2084,9 +2084,9 @@
                       type="button"
                       onclick={() => ytShowManualSub = !ytShowManualSub}
                       aria-expanded={ytShowManualSub}
-                      class="w-full px-3.5 py-2.5 flex items-center justify-between font-mono-tab text-[11px] tracking-[0.06em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors duration-[var(--motion-mechanical)] ease-linear"
+                      class="w-full py-2.5 flex items-center gap-3 justify-between text-start font-mono-tab text-[11px] tracking-[0.06em] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors duration-[var(--motion-mechanical)] ease-linear"
                     >
-                      <span>{t('studio.manualSubtitles', uiLocale)} · SRT / VTT</span>
+                      <span>{t('studio.manualSubtitles', uiLocale)} <span class="whitespace-nowrap">· SRT / VTT</span></span>
                       <span>{ytShowManualSub ? '−' : '+'}</span>
                     </button>
                     {#if ytShowManualSub}
@@ -2295,8 +2295,14 @@
                 <button
                   type="submit"
                   disabled={importSubmitting || !hasLlmConfigured}
-                  class="min-h-[44px] px-6 bg-[var(--ink-primary)] text-[var(--bg-paper)] hover:bg-[var(--signal-red)] disabled:bg-[var(--ink-secondary)] font-mono-tab text-[12px] uppercase tracking-[0.1em] transition-colors duration-[var(--motion-mechanical)] ease-linear"
+                  class="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 bg-[var(--ink-primary)] text-[var(--bg-paper)] enabled:hover:bg-[var(--signal-red)] disabled:bg-[var(--bg-focus)] disabled:text-[var(--ink-primary)] disabled:cursor-not-allowed font-mono-tab text-[12px] uppercase tracking-[0.1em] transition-colors duration-[var(--motion-mechanical)] ease-linear"
                 >
+                  {#if !hasLlmConfigured}
+                    <svg width="14" height="16" viewBox="0 0 14 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+                      <rect x="1.5" y="6.5" width="11" height="8" />
+                      <path d="M4 6.5V4a3 3 0 0 1 6 0v2.5M7 9.5v2" />
+                    </svg>
+                  {/if}
                   {importSubmitting ? local('正在入队…', 'QUEUING...', '追加中…', 'Ajout en cours…', 'Enviando…', 'Wird eingereiht…') : local('开始导入生成', 'Queue Import Job', 'インポートを開始', 'Lancer l’importation', 'Iniciar importación', 'Import starten')}
                 </button>
               </div>
