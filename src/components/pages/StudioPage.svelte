@@ -960,6 +960,20 @@
   }
 
   // ---- Tab 1: Import handlers ----
+  function navigateTabs(event: KeyboardEvent) {
+    if (event.altKey || event.ctrlKey || event.metaKey || !(event.currentTarget instanceof HTMLButtonElement)) return;
+    const tabs = Array.from(event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? []);
+    const index = tabs.indexOf(event.currentTarget);
+    if (index < 0) return;
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+      : event.key === 'ArrowRight' ? (index + 1) % tabs.length
+      : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length : -1;
+    if (next < 0) return;
+    event.preventDefault();
+    tabs[next].focus();
+    tabs[next].click();
+  }
+
   async function jumpToLlmSettings() {
     tabOverride = 'settings';
     await tick();
@@ -1500,7 +1514,7 @@
 </script>
 
 {#snippet settingsHeader(section: SettingsSectionId, title: string, maskedKey?: string)}
-  <div class="px-5 py-3.5 bg-[var(--bg-inset)] border-b border-[var(--ink-primary)] flex flex-wrap items-center justify-between gap-2">
+  <div class="py-3.5 border-b border-[var(--ink-primary)] flex flex-wrap items-center justify-between gap-2">
     <h2 class="font-mono-tab text-[12px] tracking-[0.1em] font-semibold">{title}</h2>
     <div class="flex flex-wrap items-center gap-2 font-mono-tab text-[11px]">
       {#if maskedKey}
@@ -1569,7 +1583,7 @@
 {#snippet settingsFooter(section: SettingsSectionId)}
   {@const dirty = dirtySections.includes(section)}
   {@const feedback = sectionFeedback[section]}
-  <div class="border-t border-[var(--rule-soft)] px-5 py-3.5 bg-[var(--bg-focus)] flex flex-wrap items-center justify-between gap-3">
+  <div class="py-3.5 flex flex-wrap items-center justify-between gap-3">
     <div class="flex flex-wrap items-center gap-3 text-[13px] [overflow-wrap:anywhere]">
       {#if feedback === 'saved'}
         <span role="status">{t('common.saved', uiLocale)}</span>
@@ -1819,6 +1833,8 @@
           <button
             type="button"
             role="tab"
+            onkeydown={navigateTabs}
+            tabindex={isSelected ? 0 : -1}
             aria-selected={isSelected}
             onclick={() => tabOverride = tab.id as StudioTab}
             class="studio-tab text-[13px] md:text-[15px]"
@@ -1888,6 +1904,8 @@
                 <button
                   type="button"
                   role="tab"
+                  onkeydown={navigateTabs}
+                  tabindex={active ? 0 : -1}
                   aria-selected={active}
                   onclick={() => {
                     importKindOverride = src.id as ImportKind;
@@ -1900,7 +1918,7 @@
               {/each}
             </div>
 
-            <form onsubmit={handleImportSubmit} class="pt-4 space-y-5">
+            <form onsubmit={handleImportSubmit} class="pt-3 space-y-4">
               {#if !hasLlmConfigured}
                 <div class="flex flex-wrap items-baseline gap-x-3 text-[13px]">
                   <button type="button" onclick={jumpToLlmSettings} class="min-h-[40px] font-medium underline underline-offset-4">
@@ -1952,7 +1970,7 @@
                         type="url"
                         required
                         bind:value={ytUrl}
-                        placeholder="https://www.youtube.com/watch?v=..."
+                        placeholder="https://youtu.be/…"
                         class="studio-input min-w-0 flex-[1_1_14rem] font-mono-tab"
                       />
                       <button
@@ -2061,7 +2079,7 @@
                     </label>
                   </div>
 
-                  <div class="border border-[var(--rule-soft)] bg-[var(--bg-inset)]">
+                  <div class="bg-[var(--bg-inset)]">
                     <button
                       type="button"
                       onclick={() => ytShowManualSub = !ytShowManualSub}
@@ -2352,7 +2370,7 @@
       <!-- =================================================================== -->
       {:else if activeTab === 'subscriptions'}
         <section class="min-w-0">
-          <div class="px-5 py-3.5 bg-[var(--bg-inset)] border-b border-[var(--ink-primary)]">
+          <div class="py-3.5 border-b border-[var(--ink-primary)]">
             <h2 class="font-mono-tab text-[12px] tracking-[0.1em] font-semibold">
               {local('新增自动订阅源', 'ADD SUBSCRIPTION SOURCE', '購読先を追加', 'Ajouter une source', 'Añadir fuente', 'Quelle hinzufügen')}
             </h2>
@@ -2456,7 +2474,7 @@
         </section>
 
         <section class="min-w-0">
-          <div class="px-5 py-3.5 bg-[var(--bg-inset)] border-b border-[var(--ink-primary)] flex items-center justify-between">
+          <div class="py-3.5 border-b border-[var(--ink-primary)] flex items-center justify-between">
             <h2 class="font-mono-tab text-[12px] tracking-[0.1em] font-semibold">
               {t('studio.sources', uiLocale)} ({sources.length})
             </h2>
@@ -2560,7 +2578,7 @@
       {:else if activeTab === 'jobs'}
         <!-- Starter Examples Panel -->
         <section class="min-w-0">
-          <div class="px-5 py-3.5 bg-[var(--bg-inset)] border-b border-[var(--ink-primary)]">
+          <div class="py-3.5 border-b border-[var(--ink-primary)]">
             <h2 class="font-mono-tab text-[12px] tracking-[0.1em] font-semibold">
               {t('studio.examples', uiLocale)}
             </h2>
@@ -2636,7 +2654,7 @@
 
         <!-- Recent Jobs List -->
         <section class="min-w-0">
-          <div class="px-5 py-3.5 bg-[var(--bg-inset)] border-b border-[var(--ink-primary)] flex flex-wrap items-center justify-between gap-2">
+          <div class="py-3.5 border-b border-[var(--ink-primary)] flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2.5">
               <h2 class="font-mono-tab text-[12px] tracking-[0.1em] font-semibold">
                 {t('studio.jobs', uiLocale)} ({jobs.length})
@@ -2727,7 +2745,7 @@
 
         <!-- Lesson Library Table -->
         <section class="min-w-0">
-          <div class="px-5 py-3.5 bg-[var(--bg-inset)] border-b border-[var(--ink-primary)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="py-3.5 border-b border-[var(--ink-primary)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h2 class="font-mono-tab text-[12px] tracking-[0.1em] font-semibold">
               {t('studio.lessons', uiLocale)} ({filteredLessons.length}/{lessons.length})
             </h2>
@@ -3184,7 +3202,7 @@
 
         <!-- 4E. YouTube cookies.txt Manager -->
         <section id="settings-cookies" class="scroll-mt-4 min-w-0">
-          <div class="px-5 py-3.5 bg-[var(--bg-inset)] border-b border-[var(--ink-primary)] flex items-center justify-between gap-2">
+          <div class="py-3.5 border-b border-[var(--ink-primary)] flex items-center justify-between gap-2">
             <h2 class="font-mono-tab text-[12px] tracking-[0.1em] font-semibold">
               YouTube · {t('studio.cookies', uiLocale)}
             </h2>
@@ -3228,7 +3246,7 @@
               </div>
             {/if}
           </div>
-          <div class="px-5 py-3 bg-[var(--bg-focus)] border-t border-[var(--rule-soft)] flex flex-wrap items-center justify-end gap-2.5">
+          <div class="py-3 flex flex-wrap items-center justify-end gap-2.5">
             <button
               type="button"
               disabled={cookiesBusy || !cookieFile}
@@ -3252,7 +3270,7 @@
 
         <!-- 4F. Invite Codes & Registered Members -->
         <section id="settings-invites" class="scroll-mt-4 min-w-0">
-          <div class="px-5 py-3.5 bg-[var(--bg-inset)] border-b border-[var(--ink-primary)]">
+          <div class="py-3.5 border-b border-[var(--ink-primary)]">
             <h2 class="font-mono-tab text-[12px] tracking-[0.1em] font-semibold">
               {t('studio.invites', uiLocale)} · {t('studio.users', uiLocale)}
             </h2>
@@ -3412,7 +3430,7 @@
 
         <!-- 4G. Language Profiles & Custom Profile Creator -->
         <section id="settings-profiles" class="scroll-mt-4 min-w-0">
-          <div class="px-5 py-3.5 bg-[var(--bg-inset)] border-b border-[var(--ink-primary)] flex flex-wrap items-center justify-between gap-2">
+          <div class="py-3.5 border-b border-[var(--ink-primary)] flex flex-wrap items-center justify-between gap-2">
             <h2 class="font-mono-tab text-[12px] tracking-[0.1em] font-semibold">
               {t('studio.profiles', uiLocale)} ({profiles.length})
             </h2>

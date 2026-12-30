@@ -833,7 +833,7 @@ describe('LoginPage SSR', () => {
         },
       },
     }).body;
-    expect(html).toContain('初始设置');
+    expect(html).toContain(t('auth.setup', 'zh'));
     expect(html).toMatch(/<input[^>]*id="setup-seed-examples"[^>]*name="seedExamples"[^>]*type="checkbox"[^>]*checked/);
     expect(html).toMatch(/<input[^>]*id="setup-token"[^>]*required/);
     expect(html).toContain('docker compose exec -T lingualab cat /data/.setup_token');
@@ -1542,7 +1542,7 @@ describe('StudioPage SSR', () => {
     expect(settingsHtml).not.toMatch(/<h2[^>]*uppercase/);
     expect(settingsHtml).toContain('YouTube VPS Anti-Bot Proxy');
     const cookies = settingsHtml.split('id="settings-cookies"')[1].split('</section>')[0];
-    const footer = cookies.split('bg-[var(--bg-focus)] border-t border-[var(--rule-soft)]')[1];
+    const footer = cookies.slice(cookies.indexOf('</textarea>'));
     expect(footer).toContain('flex flex-wrap items-center justify-end gap-2.5');
     expect(footer).toMatch(/<button[^>]*>\s*Save\s*<\/button>\s*(?:<!--.*?-->\s*)*<button[^>]*>\s*Delete\s*<\/button>/);
     expect(settingsHtml).toContain('INV-ACTIVE-1');

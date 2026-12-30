@@ -242,7 +242,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for live frontend dev (`npm run dev`), ad
 
 Lingua Lab is an open-source, self-hosted personal language-study tool.
 
-- All bundled starter lessons and the included listening audio sample are **original, copyright-free materials** created solely to demonstrate the interface.
+- The starter lessons are original examples. The English listening lesson includes a 19-second AI-generated narration with sentence timings. New examples use the configured native language for explanations (Chinese, English, German, Japanese, French or Spanish, with English as the fallback). Existing lessons keep their original explanations.
 - Lingua Lab does **not** redistribute third-party videos, podcasts, or articles. When importing external URLs, audio files, or texts into your private instance, you are responsible for complying with applicable copyright laws and the terms of service of your chosen sources.
 
 ---
