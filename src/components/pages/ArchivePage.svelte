@@ -5,7 +5,7 @@
   import TopNav from '../shared/TopNav.svelte';
   import { formatMonthDay, formatMonthGroup, formatPair } from '../../lib/format';
   import { t, type TranslationKey } from '../../lib/i18n';
-  import { getLanguageProfile, getPublication, uiLocaleStore } from '../../lib/languages';
+  import { getLanguageProfile, getPublication, languageTag, uiLocaleStore } from '../../lib/languages';
   import {
     buildLessonUrl, createListViewGuard, loadListViewState, saveListViewState, viewIdentityKey,
   } from '../../lib/navigation';
@@ -65,9 +65,6 @@
   );
   const chronological = $derived([...lessons].sort((a, b) => b.date.localeCompare(a.date)));
   const topics = $derived([...new Set(lessons.map(lesson => lesson.topic).filter(Boolean))].sort());
-  function langShort(code: string): string {
-    return code.split('-')[0].toUpperCase();
-  }
 
   function fontClassFor(lesson: LessonSummary): string {
     const family = getLanguageProfile(getTargetLang(lesson), $store.siteConfig.profiles).fontFamily;
@@ -313,7 +310,7 @@
                     href={buildLessonUrl({ type: lesson.type, id: lesson.id, from: 'archive' })}
                     onclick={() => remember(lesson.id)}>
                     {#if availableLangs.length > 1}
-                      <span class="lang-pill font-mono-tab text-[10px] shrink-0">{langShort(lessonLang)}</span>
+                      <span class="lang-pill font-mono-tab text-[10px] shrink-0">{languageTag(lessonLang)}</span>
                     {/if}
                     <span class={`${fontClassFor(lesson)} max-md:text-[14.5px] max-md:leading-[1.45] max-md:line-clamp-2 md:text-[15px] md:truncate`} lang={lessonLang} dir={lessonProf.direction} title={lesson.title || lesson.leadText}>
                       {lesson.title || lesson.leadText}

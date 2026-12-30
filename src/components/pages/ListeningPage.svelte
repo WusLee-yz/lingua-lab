@@ -196,7 +196,7 @@
   import { resolveBreadcrumbFromSearch, viewIdentityKey } from '../../lib/navigation';
   import { getCollocationPair, getLessonMedia, getTargetLang } from '../../lib/schema-compat';
   import {
-    canFireSingleKey, insertCharAtCursor, isAltHCombo, isEditableElement, isProtectedUmlautCombo,
+    canFireSingleKey, dictationAction, insertCharAtCursor, isAltHCombo, isEditableElement, isProtectedUmlautCombo,
   } from '../../lib/shortcuts';
   import {
     furiganaStore, getDictionaryLinks, getReadingAidMeta, setFuriganaEnabled,
@@ -1051,14 +1051,13 @@
       if (isAltHCombo(event)) {
         event.preventDefault();
         startHoldPeek();
-      } else if (!event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey) {
-        if (key === 'tab') {
-          event.preventDefault();
-          replay();
-        } else if (key === 'enter') {
-          event.preventDefault();
-          if (!event.repeat) submit();
-        }
+      } else {
+        const action = dictationAction(event);
+        if (!action) return;
+        event.preventDefault();
+        if (event.repeat) return;
+        if (action === 'replay') replay();
+        else submit();
       }
       return;
     }
@@ -1083,7 +1082,7 @@
       case 'h': startHoldPeek(); break;
       case '1': case '2': case '3': case '4': selectMode(modes[Number(key) - 1]); break;
       case 'enter':
-        if (!diff || event.shiftKey || (event.target instanceof HTMLElement && event.target.closest('button, a'))) return;
+        if (!diff || event.shiftKey) return;
         advanceDictation();
         break;
       default: return;
@@ -1381,22 +1380,22 @@
       placeholder={isSelfHost ? t('listening.placeholder', uiLocale) : mobile
         ? (targetLang === 'de' ? '盲打德语原句…' : '盲打原句…')
         : (targetLang === 'de'
-          ? '按 Tab 重听本句，直接盲打德语（忽略标点 · 严格校验大小写）…'
+          ? '按 Ctrl+Enter 重听本句，直接盲打德语（忽略标点 · 严格校验大小写）…'
           : (profile.caseSensitiveDictation
-            ? '按 Tab 重听本句，直接盲打原句（忽略标点 · 严格校验大小写）…'
-            : '按 Tab 重听本句，直接盲打原句（忽略标点）…'))}
+            ? '按 Ctrl+Enter 重听本句，直接盲打原句（忽略标点 · 严格校验大小写）…'
+            : '按 Ctrl+Enter 重听本句，直接盲打原句（忽略标点）…'))}
       onfocus={centerInput}
       oninput={event => drafts[index] = event.currentTarget.value}
       aria-label={isSelfHost ? t('listening.dictation', uiLocale) + ' · ' + segmentLabel : `SEG ${segmentNumber(index)} 听写`}
       lang={targetLang} dir={profile.direction} rows="1" wrap="soft" autocomplete="off" autocapitalize="off" spellcheck="false"
     ></textarea>
-    <div class="actions">
+    <div class="actions dictate-controls">
       {#if !mobile}{@render umlauts()}{/if}
-      <button class="action" onclick={() => { replay(); input?.focus(); }}>
-        {#if mobile}↻{:else}<span class="font-mono-tab">Tab</span>{/if} {label('listening.replay', '重听')}
+      <button class="action" aria-keyshortcuts="Control+Enter" onclick={() => { replay(); input?.focus(); }}>
+        {#if mobile}↻{:else}<span class="font-mono-tab key-hint">Ctrl+Enter</span>{/if} {label('listening.replay', '重听')}
       </button>
-      <button class="action primary" onclick={submit}>
-        {label('listening.check', '提交校验')}{#if !mobile} <span class="font-mono-tab text-[11px]">(Enter)</span>{/if}
+      <button class="action primary" aria-keyshortcuts="Enter" onclick={submit}>
+        {label('listening.check', '提交校验')}{#if !mobile} <span class="font-mono-tab key-hint text-[11px]">(Enter)</span>{/if}
       </button>
     </div>
   {/if}
@@ -2754,6 +2753,10 @@
     gap: 8px;
     margin-top: 18px;
     font-size: 12px;
+  }
+  .dictate-controls { container-type: inline-size; }
+  @container (width < 390px) {
+    .key-hint { display: none; }
   }
   .actions > :global(:first-child) { margin-right: auto; }
   .action {

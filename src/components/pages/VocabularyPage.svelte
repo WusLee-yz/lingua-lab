@@ -34,7 +34,7 @@
     isCardDue, previewFsrsRatings, scheduleFsrsCard,
   } from '../../lib/fsrs';
   import { t, type TranslationKey } from '../../lib/i18n';
-  import { getLanguageProfile, getPublication, uiLocaleStore } from '../../lib/languages';
+  import { getLanguageProfile, getPublication, languageTag, uiLocaleStore } from '../../lib/languages';
   import {
     buildLessonUrl, createListViewGuard, listLanguage, loadListViewState, saveListViewState, viewIdentityKey,
   } from '../../lib/navigation';
@@ -155,10 +155,6 @@
 
   function refTranslation(ref: VocabSourceRef): string {
     return ref.translation ?? ref.translationZh;
-  }
-
-  function langShort(code: string): string {
-    return code.split('-')[0].toUpperCase();
   }
 
   let queue = $state<string[] | null>(null);
@@ -636,7 +632,7 @@
   {@const prof = profileFor(item)}
   {@const ruby = showReadingAid && hasAid}
   {#if availableLangs.length > 1 && !activeLang}
-    <span class="font-mono-tab text-[10px] min-w-[2ch] text-[var(--ink-secondary)] shrink-0">{langShort(itemLang)}</span>
+    <span class="font-mono-tab text-[10px] min-w-[2ch] text-[var(--ink-secondary)] shrink-0">{languageTag(itemLang)}</span>
   {/if}
   <span lang={itemLang} class={`${fontClassFor(item)} text-[15px] md:text-[14.5px] truncate`}>{@render readingSurface(item.lemma, ruby ? item : undefined, itemLang)}</span>
   {#if isSelfHost}{@render genderBadge(item.lemma, prof, uiLocale)}{/if}

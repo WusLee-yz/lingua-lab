@@ -3,7 +3,7 @@ import en from '../../profiles/en.json';
 import ja from '../../profiles/ja.json';
 import fr from '../../profiles/fr.json';
 import es from '../../profiles/es.json';
-import { resolveUiLocaleFromLang, followNativeLocale, subscribeUiLocale, t, uiHtmlLang } from './i18n';
+import { languageLabel, resolveUiLocaleFromLang, followNativeLocale, subscribeUiLocale, t, uiHtmlLang } from './i18n';
 import type { BackendMode, LanguageProfile, LessonType, SiteConfig, UiLocale } from './types';
 
 // Expose the existing locale subscription to Svelte's auto-subscribing store syntax.
@@ -59,6 +59,18 @@ export function getLanguageProfile(code: string, extraProfiles: readonly Languag
     grammarCategories: [{ id: 'general', label: { zh: '综合语法', en: 'General Grammar' } }],
     promptHints: '',
   };
+}
+
+/** Keep script and region when several editions share the same base language. */
+export function languageTag(code: string): string {
+  return code.trim().replaceAll('_', '-').toUpperCase();
+}
+
+export function languageFilterName(code: string, locale: UiLocale, profiles?: readonly LanguageProfile[]): string {
+  const tag = languageTag(code);
+  const profile = getLanguageProfile(tag, profiles);
+  const name = languageLabel({ ...profile, code: tag }, locale);
+  return name === tag ? tag : tag + ' · ' + name;
 }
 
 export function getGrammarCategoryMap(

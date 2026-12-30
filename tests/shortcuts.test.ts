@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { canFireSingleKey, insertCharAtCursor, isAltHCombo, isEditableElement, isProtectedUmlautCombo } from '../src/lib/shortcuts';
+import { canFireSingleKey, dictationAction, insertCharAtCursor, isAltHCombo, isEditableElement, isProtectedUmlautCombo } from '../src/lib/shortcuts';
 
 class TestElement extends EventTarget {
   constructor(
@@ -29,6 +29,22 @@ function keyboardEvent(overrides: Partial<KeyboardEvent> = {}): KeyboardEvent {
 beforeEach(() => vi.stubGlobal('HTMLElement', TestElement));
 afterEach(() => vi.unstubAllGlobals());
 
+describe('dictation editor', () => {
+  it('replays with Ctrl+Enter and submits with Enter', () => {
+    expect(dictationAction(keyboardEvent({ key: 'Enter', ctrlKey: true }))).toBe('replay');
+    expect(dictationAction(keyboardEvent({ key: 'Enter' }))).toBe('submit');
+  });
+
+  it.each([
+    { key: 'Tab' }, { key: 'Tab', shiftKey: true }, { key: 'Enter', shiftKey: true },
+    { key: 'Enter', isComposing: true }, { key: 'Enter', ctrlKey: true, isComposing: true },
+    { key: 'Enter', defaultPrevented: true }, { key: 'Enter', metaKey: true },
+    { key: 'Enter', ctrlKey: true, altKey: true },
+  ])('preserves browser input for %o', (event) => {
+    expect(dictationAction(keyboardEvent(event))).toBeNull();
+  });
+});
+
 describe('shortcut focus and modifier guards', () => {
   it.each([
     new TestElement('INPUT', 'text'),
@@ -42,6 +58,14 @@ describe('shortcut focus and modifier guards', () => {
   ])('guards editable focus (%s)', (target) => {
     expect(isEditableElement(target)).toBe(true);
     expect(canFireSingleKey(keyboardEvent({ target }))).toBe(false);
+  });
+
+  it.each([' ', 'Enter'])('leaves %j to focused buttons and links', (key) => {
+    const target = new TestElement('BUTTON');
+    expect(canFireSingleKey(keyboardEvent({ key, target }))).toBe(false);
+    expect(canFireSingleKey(keyboardEvent({ key, composedPath: () => [new TestElement('A')] }))).toBe(false);
+    expect(canFireSingleKey(keyboardEvent({ key }))).toBe(true);
+    expect(canFireSingleKey(keyboardEvent({ key: 'r', target }))).toBe(true);
   });
 
   it('guards an input inside a shadow root and tolerates a missing DOM', () => {

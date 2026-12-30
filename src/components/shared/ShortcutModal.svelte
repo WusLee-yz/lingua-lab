@@ -63,7 +63,7 @@
         { key: '- / =', desc: shortcut('shortcuts.speed', '减慢 / 加快播放倍速一档（0.75x – 1.25x）') },
         { key: 'L / S', desc: shortcut('shortcuts.loop', '单句循环开关 / 收藏当前句 ★') },
         { key: '1 – 4', desc: shortcut('shortcuts.modes', '切换 LISTEN / DICTATE / SHADOW / RETELL') },
-        { key: 'Tab / Enter', desc: shortcut('shortcuts.dictation', '听写输入态：Tab 重听当前句 · Enter 提交校验 / 进下一句') },
+        { key: 'Ctrl+Enter / Enter', desc: shortcut('shortcuts.dictation', '听写输入态：Ctrl+Enter 重听当前句 · Enter 提交校验 / 进下一句') },
         { key: 'Alt + H', desc: shortcut('shortcuts.analysis', '听写输入态偷看解析（不拦截 Option/Alt + a/o/u/s）') },
       ],
     },

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { isUiLocale, setUiLocale, t, UI_LOCALES } from '../../lib/i18n';
-  import { getLanguageProfile, getPublication, uiLocaleStore } from '../../lib/languages';
+  import { getPublication, languageFilterName, languageTag, uiLocaleStore } from '../../lib/languages';
   import type { MoeAuthState, SiteConfig, SyncIndicatorState, UiLocale } from '../../lib/types';
   import SyncBadge from './SyncBadge.svelte';
 
@@ -59,14 +59,9 @@
     isSelfHost ? t('common.languageFilter', uiLocale) : uiLocale === 'en' ? 'Language filter' : '语言筛选',
   );
 
-  function langLabel(code: string): string {
-    return code.split('-')[0].toUpperCase();
-  }
-
-  function langTitle(code: string): string {
-    const profile = getLanguageProfile(code, siteConfig?.profiles);
-    return `${profile.nativeName} (${profile.code.toUpperCase()})`;
-  }
+  const editions = $derived((availableLangs ?? []).map(code => ({
+    code, tag: languageTag(code), name: languageFilterName(code, uiLocale, siteConfig?.profiles),
+  })));
 </script>
 
 <header
@@ -142,13 +137,14 @@
         >
           {chrome.sections.all}
         </button>
-        {#each availableLangs as code (code)}
+        {#each editions as { code, tag, name } (code)}
           {@const selected = activeLang === code}
           <button
             type="button"
             value={code}
             aria-pressed={selected}
-            title={langTitle(code)}
+            aria-label={name}
+            title={name}
             onclick={() => onSelectLang(selected ? null : code)}
             class="font-mono-tab text-[10.5px] tracking-[0.04em] h-full px-2 transition-colors duration-[var(--motion-mechanical)] ease-linear"
             class:bg-[var(--ink-primary)]={selected}
@@ -156,7 +152,7 @@
             class:text-[var(--ink-secondary)]={!selected}
             class:hover:text-[var(--ink-primary)]={!selected}
           >
-            {langLabel(code)}
+            {tag}
           </button>
         {/each}
       </div>
@@ -171,8 +167,8 @@
         class="select-compact md:hidden text-[11px] self-stretch md:self-center pl-2 pr-6 text-[var(--ink-primary)] bg-[var(--bg-paper)]"
       >
         <option value="">{chrome.sections.all}</option>
-        {#each availableLangs as code (code)}
-          <option value={code}>{langLabel(code)}</option>
+        {#each editions as { code, tag, name } (code)}
+          <option value={code} aria-label={name} title={name}>{tag}</option>
         {/each}
       </select>
     {/if}

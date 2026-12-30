@@ -7,8 +7,8 @@
     buildLast14Days, formatMastheadDate, formatMonthDay, toLocalYmd,
   } from '../../lib/format';
   import { isCardDue } from '../../lib/fsrs';
-  import { languageLabel, isUiLocale, setUiLocale, t, UI_LOCALES } from '../../lib/i18n';
-  import { getLanguageProfile, getPublication, uiLocaleStore } from '../../lib/languages';
+  import { isUiLocale, setUiLocale, t, UI_LOCALES } from '../../lib/i18n';
+  import { getLanguageProfile, getPublication, languageFilterName, languageTag, uiLocaleStore } from '../../lib/languages';
   import { buildLessonUrl } from '../../lib/navigation';
   import { getTargetLang } from '../../lib/schema-compat';
   import { canFireSingleKey } from '../../lib/shortcuts';
@@ -169,10 +169,6 @@
     return 'font-de';
   }
 
-  function langShort(code: string): string {
-    return code.split('-')[0].toUpperCase();
-  }
-
   function featured(type: LessonSummary['type'], id?: string) {
     return lessons.find((entry) => entry.type === type && entry.id === id)
       ?? lessons.find((entry) => entry.type === type);
@@ -319,7 +315,7 @@
       const position = entry.segmentCount ? `${seg}/${entry.segmentCount}` : String(seg);
       stateLabel = isSelfHost ? `${segmentsLabel} · ${position}` : `第 ${position} 段`;
     }
-    const langTag = availableLangs.length > 1 ? `${langShort(getTargetLang(entry))} · ` : '';
+    const langTag = availableLangs.length > 1 ? `${languageTag(getTargetLang(entry))} · ` : '';
     return langTag + [formatMonthDay(entry.date, isSelfHost ? uiLocale : undefined), typeLabel, stateLabel].join(separator);
   }
 
@@ -476,14 +472,15 @@
           <div class="edition-tabs">
             <button type="button" aria-pressed={!activeLang} onclick={() => store.setActiveLang(null)}>{chrome.sections.all}</button>
             {#each availableLangs as code (code)}
-              {@const prof = getLanguageProfile(code, siteConfig.profiles)}
+              {@const name = languageFilterName(code, uiLocale, siteConfig.profiles)}
               <button
                 type="button"
                 aria-pressed={activeLang === code}
-                title={languageLabel(prof, uiLocale)}
+                aria-label={name}
+                title={name}
                 onclick={() => store.setActiveLang(activeLang === code ? null : code)}
               >
-                {langShort(code)}
+                {languageTag(code)}
               </button>
             {/each}
           </div>

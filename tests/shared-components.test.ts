@@ -448,6 +448,19 @@ describe('multi-language & self-hosted shared controls', () => {
     expect(html).toContain('>Ü<');
   });
 
+  it('keeps regional filters distinct in both the navigation buttons and the narrow picker', () => {
+    const html = render('TopNav', {
+      active: 'grammar', auth: ownerAuth, sync, siteConfig: selfHostConfig, uiLocale: 'en',
+      availableLangs: ['en-US', 'en-GB'], activeLang: 'en-GB', onSelectLang: vi.fn(),
+    });
+    for (const code of ['EN-US', 'EN-GB']) {
+      expect(html.split('>' + code + '<')).toHaveLength(3);
+      expect(html.split('aria-label="' + code + ' · ')).toHaveLength(3);
+    }
+    expect(html).toContain('American English');
+    expect(html).toContain('British English');
+  });
+
   it('shows dynamic siteTitle, Studio nav link for selfhost owners, language filter, and locale/logout controls', () => {
     const html = render('TopNav', {
       active: 'studio',

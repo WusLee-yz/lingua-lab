@@ -13,7 +13,7 @@
   import { formatPair, segmentTextWithHighlight } from '../../lib/format';
   import { buildDrillCorpus, clozeIndex } from '../../lib/grammar-drills';
   import { t, type TranslationKey } from '../../lib/i18n';
-  import { getGrammarCategoryLabel, getGrammarCategoryMap, getLanguageProfile, getPublication, uiLocaleStore } from '../../lib/languages';
+  import { getGrammarCategoryLabel, getGrammarCategoryMap, getLanguageProfile, getPublication, languageTag, uiLocaleStore } from '../../lib/languages';
   import { buildLoginUrl } from '../../lib/moe-client';
   import {
     buildLessonUrl, createListViewGuard, listLanguage, loadListViewState, saveListViewState, viewIdentityKey,
@@ -191,10 +191,6 @@
 
   function rulePitfalls(item: GrammarRule): string[] {
     return item.pitfalls ?? item.pitfallsZh ?? [];
-  }
-
-  function langShort(code: string): string {
-    return code.split('-')[0].toUpperCase();
   }
 
   function getMastery(id: string): GrammarMastery {
@@ -558,7 +554,7 @@
 
 {#snippet languagePill(itemLang: string)}
   {#if availableLangs.length > 1 && !activeLang}
-    <span class="font-mono-tab text-[10px] min-w-[2ch] text-[var(--ink-secondary)] shrink-0">{langShort(itemLang)}</span>
+    <span class="font-mono-tab text-[10px] min-w-[2ch] text-[var(--ink-secondary)] shrink-0">{languageTag(itemLang)}</span>
   {/if}
 {/snippet}
 
