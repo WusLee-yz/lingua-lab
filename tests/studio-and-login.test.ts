@@ -837,7 +837,9 @@ describe('LoginPage SSR', () => {
     expect(html).toMatch(/<input[^>]*id="setup-seed-examples"[^>]*name="seedExamples"[^>]*type="checkbox"[^>]*checked/);
     expect(html).toMatch(/<input[^>]*id="setup-token"[^>]*required/);
     expect(html).toContain('docker compose exec -T lingualab cat /data/.setup_token');
-    expect(html).toContain('cat .local-*-data/.setup_token');
+    expect(html).toContain('按助手给出的方法查看令牌');
+    expect(html).toContain('cat data/.setup_token');
+    expect(html).not.toContain('cat .local-*-data/.setup_token');
     expect([...html.matchAll(/id="setup-([^"]+)"/g)].map(match => match[1])).toEqual([
       'target-lang', 'native-lang', 'site-title', 'subtitle', 'seed-examples', 'token', 'token-help', 'username', 'password', 'confirm',
     ]);

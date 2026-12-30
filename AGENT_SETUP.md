@@ -1,4 +1,4 @@
-# Agent-First Lazy Setup Playbook
+# Setting up Lingua Lab with a coding assistant
 
 For Claude Code, Codex, Cursor, Antigravity, Windsurf, OpenCode, or any coding agent. Work from the Lingua Lab repository root. Carry out the setup, verify it, and give the learner links they can open.
 
@@ -7,16 +7,24 @@ For Claude Code, Codex, Cursor, Antigravity, Windsurf, OpenCode, or any coding a
 - Reply in the user's language throughout, including questions, errors and handoff. If they write in Chinese, respond in Chinese. Their study language may differ.
 - **Never commit** `.env`, passwords, session cookies, setup tokens, API keys or runtime data. **Never echo secrets** into chat, logs or public files. Disable shell tracing. Use private prompts or let the user enter secrets in the browser.
 - **Never copy copyrighted third-party transcripts into the repository.** Import only user-chosen materials into their running instance. Keep personal lessons private with `PUBLIC_READ=false` unless the user requests sharing.
-- **Never assume an AI provider or default model.** Always let the user choose between an OpenAI-compatible API (`openai`), native Anthropic Claude API (`anthropic`), native Google Gemini API (`gemini`), local `codex`, local `claude`, or Ollama—and enter their own model name—before starting the server.
+- **Starter lessons work without AI.** Skip provider selection, CLI login checks, external imports and subscriptions for a starter-only request. Ask which provider and model to use when the learner wants to import their own material.
 - Preserve existing settings, accounts, data directories and volumes. If a site already exists, inspect `GET /api/config` and resume at the first unfinished step.
 
-## Step 1 — 4-question interactive interview
+## For the README prompt
 
-First run `which claude codex` locally. A missing command is fine. Report what you found and confirm the chosen CLI is signed in under the server's OS account. Ask these four questions **in one message**, skipping details already supplied.
+Assume the learner has closed GitHub. Read the usage guide starting at the account section of the README in their language, including on existing installations. Walk them through it in chat as each step becomes relevant. Use the URLs, paths, language and launcher you verified on their machine. The README examples may differ. Give the instructions directly so they can follow along without opening another document.
+
+## Step 1 — Confirm the learner’s choices
+
+Ask for missing details in one message. The README prompt specifies a private local site with starter lessons. Ask about the study plan and include both subscription questions in the same message, in the learner’s language.
+
+> Which YouTubers would you like to subscribe to? Send channel links or @handles, or skip this step. How often should I check each channel for new videos?
+
+For that prompt, the location and initial materials are already settled. Use the local setup in Step 2 and defer provider choices until the learner wants an import or subscription. If they choose a local CLI for imports, check that CLI under the server's OS account.
 
 1. **Study plan** — What language are you learning, what is your native language for explanations, what level are you at, and what should the site be called? Examples include Japanese N3–N2, German B1–B2, French B1, Spanish B1, English B2 or any custom language. Try 日本語ラボ (subtitle 精読・精聴ジャーナル), Français Lab or Lingua Lab.
-2. **Location** — Local Mac/PC (fastest, $0 extra API cost with a signed-in CLI) or remote VPS/NAS (Docker Compose, optional Caddy HTTPS)?
-3. **Analysis** — OpenAI-compatible API (`openai`: OpenAI, DeepSeek, OpenRouter, Groq, xAI, Ollama, etc.), native Anthropic Claude API (`anthropic`), native Google Gemini API (`gemini`), local `codex` (ChatGPT/Codex subscription), or local `claude` (Claude subscription)—plus which model they want to use?
+2. **Location** — Local Mac/PC (Docker optional) or remote VPS/NAS (Docker Compose, optional Caddy HTTPS)?
+3. **Analysis for imports only** — OpenAI-compatible API (`openai`: OpenAI, DeepSeek, OpenRouter, Groq, xAI, Ollama, etc.), native Anthropic Claude API (`anthropic`), native Google Gemini API (`gemini`), local `codex` (ChatGPT/Codex subscription), or local `claude` (Claude subscription)—plus which model they want to use?
 4. **Materials & YouTubers (let the learner choose)** — Ask which path they want:
    - **A · Bring your own YouTubers & materials** — Name or paste favorite YouTube channels (`@handle`, channel URL, or `UC...` ID), specific videos, podcast RSS feeds, blog/news URLs, or text excerpts.
    - **B · Recommend by interests & level** — Tell the agent your hobbies/topics (e.g., daily vlogs, tech, society news, interviews); the agent proposes 3–5 YouTubers, podcasts, and reading sites so you can pick only the ones you like.
@@ -37,11 +45,11 @@ umask 077
 HOST=127.0.0.1 PORT=8080 PUBLIC_READ=false \
 DATA_DIR=./.local-ja-data STATIC_DIR=./dist PROFILES_DIR=./profiles \
 SITE_TITLE="日本語ラボ" DEFAULT_TARGET_LANG=ja DEFAULT_NATIVE_LANG=zh-CN \
-DEFAULT_LEVEL=N3-N2 LLM_PROVIDER="<openai|anthropic|gemini|codex|claude>" LLM_MODEL='' \
+DEFAULT_LEVEL=N3-N2 \
   server/.venv/bin/lingualab-server
 ```
 
-Use `DATA_DIR=./.local-<lang>-data` per language and a free port per running instance. Keep the process running. Choose the engine before starting.
+Use `DATA_DIR=./.local-<lang>-data` per language and a free port per running instance. Keep the process running. For an existing README installation, reuse its `./data` directory and the README startup command. If a learner wants imports, configure their chosen provider in Studio.
 
 - **Claude Code / Codex CLI** run `claude -p` (`LLM_PROVIDER=claude`) or `codex exec` (`LLM_PROVIDER=codex`) using the host login. Leave `LLM_MODEL` empty for your CLI's default, or enter a model explicitly.
 - **API providers** support `LLM_PROVIDER=openai` (OpenAI / DeepSeek / OpenRouter / Groq / xAI / etc.), `LLM_PROVIDER=anthropic` (native Claude API), and `LLM_PROVIDER=gemini` (native Gemini API). Enter the model name, base URL, and key privately under **Studio → Settings**. See [LLM providers](SELF_HOSTING.md#5-llm-providers).
@@ -66,7 +74,7 @@ DEFAULT_TARGET_LANG=ja
 DEFAULT_NATIVE_LANG=zh-CN
 DEFAULT_LEVEL=N3-N2
 PUBLIC_READ=false
-LLM_PROVIDER=<openai|anthropic|gemini>
+# Set LLM_PROVIDER when the learner chooses a provider for imports.
 LLM_API_KEY=
 LLM_MODEL=
 BIND_HOST=127.0.0.1
@@ -87,9 +95,14 @@ curl -fsS "$BASE/api/config" | jq '{needsSetup,siteTitle,publicRead,allowRegistr
 
 ## Step 3 — Initialize the owner and seed starter lessons
 
-**Browser path.** When `needsSetup` is true, guide the user to `/login?mode=setup`. Use the configured `SETUP_TOKEN` or the generated token from `<DATA_DIR>/.setup_token` or the private output of `docker compose exec -T lingualab cat /data/.setup_token`. Otherwise sign in at `/login`. Use **Studio → Settings** for profiles and defaults, then **Jobs & Lessons → Starter Examples** for seeding.
+**For the README prompt, use the browser.** Check `needsSetup` first.
 
-**API path.** Use a private interactive Bash session. Keep the same shell for Steps 3–5. Every write needs `X-LinguaLab-Request: 1`. Setup and login set the `lingualab_session` cookie. Store it only in a temporary file outside the repository.
+- **New site.** Send the actual `/login?mode=setup` link. Explain how to view the one-time token privately in the configured `<DATA_DIR>/.setup_token`, via `docker compose exec -T lingualab cat /data/.setup_token` in the Compose directory, or in the configured `SETUP_TOKEN` location. Give only the method for this installation. Show how to confirm the study language, explanation language and site title, keep starter lessons checked when available, and enter the token, username and password (at least eight characters) in the browser. Wait for the learner to finish. They only need to tell you they are done.
+- **Existing site.** Send the actual `/login` link. Skip owner setup and preserve the library.
+
+**After sign-in, teach one short exercise in chat.** Verify which lessons are available. For English, walk through **Today → Ten Quiet Minutes → Dictate**. Have the learner play a sentence, type it and check it. Mention replay, shadowing and retelling. For reading, open an article in their study language, select an underlined word, save it and show where to review vocabulary and grammar. If examples are missing, explain **Studio → Jobs → Example lessons**. Only English has a listening demo. For a language with no examples, explain how to create the first lesson in Step 4. Never claim to have opened an unverified lesson.
+
+**Alternative API setup for users who request it.** Use a private interactive Bash session. Keep the same shell for Steps 3–5. Every write needs `X-LinguaLab-Request: 1`. Setup and login set the `lingualab_session` cookie. Store it only in a temporary file outside the repository.
 
 ```bash
 set +x
@@ -176,23 +189,41 @@ api POST /api/studio/examples/seed -d '{"languages":["ja"]}'
 
 ## Step 4 — Pick YouTubers & import real materials
 
-Always let the learner decide what enters their library:
+Give a brief explanation even if the learner starts with examples only. A coding assistant can install the site without configuring a model for lessons. Explain where to configure AI, paste a text or URL, add audio or a podcast and check **Studio → Jobs**. Mention **Studio → Sources** for automatic YouTube lessons. Describe what a cloud provider receives and any potential costs before using one. Keep keys out of chat.
+
+Only import material or enable subscriptions the learner chose.
 - **If they chose Option A (bring their own):** accept their YouTuber `@handle`s (e.g. `@creator`), channel URLs, video URLs, podcast RSS feeds, article URLs, or raw text. Confirm which ones should be one-off imports vs recurring subscriptions.
 - **If they chose Option B (discover together):** recommend 3–5 YouTubers, podcasts, and reading sites matched to their language, level, and hobbies, explaining the fit in one line each. Prefer 2–6 minute YouTube clips with accurate native-language captions, clearly spoken podcasts with RSS, and clean blog or news articles. **Wait for the learner to pick which ones they want** before importing or subscribing.
-- **If they chose Option C:** keep the starter examples and show them **Studio → Import** and **Studio → Subscriptions** (`@handle` or URL) for adding their own later.
+- **If they chose Option C:** keep the starter examples and show them **Studio → Import** and **Studio → Sources** (`@handle` or URL) for adding their own later.
 
-Check `hasLlmConfigured` in `/api/config` before importing. Podcasts and uncaptioned audio need [speech recognition](SELF_HOSTING.md#6-asr-speech-to-text-recipes). Use **Studio → Import** or **Subscriptions**, or run only the relevant calls below. Replace placeholders with approved values and JSON-encode user input.
+Check `hasLlmConfigured` in `/api/config` before importing or enabling subscriptions. Podcasts and videos without usable captions need [speech recognition](SELF_HOSTING.md#6-asr-speech-to-text-recipes). Use **Studio → Import** or **Studio → Sources**, or run only the relevant calls below. Replace placeholders with approved values and JSON-encode user input.
 
 ```bash
 api POST /api/studio/import/youtube -d '{"url":"<video-url>","targetLang":"ja","nativeLang":"zh-CN","level":"N3-N2","includeListening":true,"includeReading":true}'
 api POST /api/studio/import/web -d '{"url":"<article-url>","targetLang":"ja","nativeLang":"zh-CN","level":"N3-N2"}'
 api POST /api/studio/import/text -d '{"text":"<user-approved-text>","targetLang":"ja","nativeLang":"zh-CN","level":"N3-N2"}'
 api POST /api/studio/import/podcast -d '{"feedUrl":"<rss-url>","episodeGuid":"<episode-guid>","targetLang":"ja","nativeLang":"zh-CN","level":"N3-N2"}'
-api POST /api/studio/sources -d '{"kind":"youtube_channel","name":"<youtuber-name>","url":"@<youtuber-handle>","targetLang":"ja","nativeLang":"zh-CN","level":"N3-N2","maxDurationSec":600,"checkIntervalHours":24,"enabled":true}'
 api POST /api/studio/sources -d '{"kind":"rss_reading","name":"<feed-name>","url":"<rss-url>","targetLang":"ja","nativeLang":"zh-CN","level":"N3-N2","checkIntervalHours":24,"enabled":true}'
 ```
 
-Other source kinds are `youtube_channel` and `podcast_rss`. For each HTTP 202 import, poll `api GET /api/studio/jobs/<job-id>` with the returned `job.id` until `job.status` is `succeeded` or `failed`. Open a resulting lesson from **Jobs & Lessons** or report the specific failure. Check subscriptions with `GET /api/studio/sources`.
+Other source kinds are `youtube_channel` and `podcast_rss`. For each HTTP 202 import, poll `api GET /api/studio/jobs/<job-id>` with the returned `job.id` until `job.status` is `succeeded` or `failed`. Open a resulting lesson from **Studio → Jobs** or report the specific failure. Check subscriptions with `GET /api/studio/sources`.
+
+### Turn new YouTube videos into listening lessons
+
+Skip this step if the learner declined subscriptions. For each requested channel, confirm the link or @handle and its check interval in hours. Ask only for missing details. Explain that the first check can import recent uploads and that cloud analysis or transcription may incur charges. Get the learner’s agreement on the provider and automatic imports before enabling them.
+
+Check `GET /api/studio/sources` for existing subscriptions. Compare the normalized channel URLs and study language to avoid duplicates. Preserve existing settings unless the learner asks for a change. For a new channel, set `CHANNEL_NAME`, `CHANNEL_URL` and `CHECK_INTERVAL_HOURS` to that channel’s agreed values. Adapt the language, level and duration limit to the learner’s preferences.
+
+```bash
+jq -n --arg name "$CHANNEL_NAME" --arg url "$CHANNEL_URL" \
+  --argjson hours "$CHECK_INTERVAL_HOURS" \
+  '{kind:"youtube_channel",name:$name,url:$url,targetLang:"ja",nativeLang:"zh-CN",
+    level:"N3-N2",maxDurationSec:900,checkIntervalHours:$hours,enabled:true}' |
+  api POST /api/studio/sources --data-binary @- |
+  jq '.source | {name,url,checkIntervalHours,enabled}'
+```
+
+Verify the saved interval and enabled status for each channel. Show the learner **Studio → Sources** to pause a channel and **Studio → Jobs** to see the results. The server must stay running for scheduled checks.
 
 ## Step 5 — Final verification and handoff
 
@@ -203,7 +234,9 @@ curl -fsS "$BASE/api/config" | jq '{mode,needsSetup,siteTitle,publicRead,allowRe
 
 Confirm `mode: "selfhost"`, `needsSetup: false` and the requested defaults. For API setup, run `api POST /api/auth/logout` and remove the temporary cookie jar with `rm -f "$JAR"`. Remove bootstrap secrets from `.env` after setup and reapply Compose with the same profile.
 
-Reply in the user's language with the actual site and `/studio` links, working lessons, and any pending jobs or configuration. Explain how to invite friends and restart the chosen deployment.
+Finish with a short, reusable guide in the learner’s language, directly in chat. Include the working home and `/studio` links, how to repeat the first exercise, import material, check jobs and pause subscriptions, and anything still pending. Include invitations and where to get help.
+
+Give the working directory, exact stop and restart steps for this installation, and the data directory or volume to back up. Omit secrets from commands. Distinguish closing a browser, closing the assistant or terminal, and stopping the site. If the process depends on this session, say so and give a way to start it independently. Local checks pause during sleep or shutdown. A separate, running server can continue. Tailor the following details to the actual setup.
 
 - **Friends** — In **Studio → Settings → Invite Codes & Members**, choose max uses and expiry, create an invite, and share `/login#invite=<code>` privately. Friends need a reachable site URL.
 - **Local** — Stop with Ctrl+C in the server terminal. Restart with the same Path A launch command and data directory.

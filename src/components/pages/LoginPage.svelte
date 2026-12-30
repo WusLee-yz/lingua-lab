@@ -711,7 +711,15 @@
                     class="auth-field w-full min-h-[42px] px-3 text-[16px] md:text-[14px]"
                   />
                   <p id="setup-token-help" class="mt-1.5 text-[12px] leading-relaxed text-[var(--ink-secondary)]">
-                    <span class="block">{local('本地', 'Local', 'ローカル', 'En local', 'Local', 'Lokal')} · <code>cat .local-*-data/.setup_token</code></span>
+                    <span class="block">{local(
+                      '如果由编程助手搭建，请按助手给出的方法查看令牌。',
+                      'If a coding assistant set up the site, follow its instructions to find the token.',
+                      'コーディングアシスタントで設定した場合は、その案内に従ってトークンを確認してください。',
+                      'Si un assistant de programmation a installé le site, suivez ses indications pour trouver le jeton.',
+                      'Si un asistente de programación instaló el sitio, sigue sus instrucciones para encontrar el token.',
+                      'Wenn ein Programmierassistent die Website eingerichtet hat, folge seinen Hinweisen zum Token.',
+                    )}</span>
+                    <span class="block">{local('本机默认', 'Local default', 'ローカルの既定値', 'Par défaut en local', 'Ruta local predeterminada', 'Lokaler Standardpfad')} · <code>cat data/.setup_token</code></span>
                     <span class="block">Docker · <code>docker compose exec -T lingualab cat /data/.setup_token</code></span>
                   </p>
                 </div>

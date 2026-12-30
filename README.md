@@ -1,252 +1,180 @@
 # Lingua Lab
 
-**An open-source, self-hosted intensive listening & reading journal for any language.**
+**English** · [简体中文](README.zh-CN.md) · [Set up with a coding assistant](#set-up-with-a-coding-assistant) · [Manual installation](#manual-installation) · [Create your account](#create-your-account) · [Import your own material](#import-your-own-material)
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+Lingua Lab is a language learning website you can run on your own computer. Turn articles, videos and podcasts you enjoy into lessons. Listen and type one sentence at a time, look up unfamiliar words and review them in the sentences where you found them.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Self-Hosted](https://img.shields.io/badge/Self--Hosted-Docker%20%7C%20Host-111111)
-![Stack](https://img.shields.io/badge/Stack-Astro%20%C2%B7%20Svelte%205%20%C2%B7%20FastAPI%20%C2%B7%20SQLite-555555)
+**Want to try a lesson first?** Choose English to try both reading and listening. The examples come with Lingua Lab and work without an AI key.
 
-Lingua Lab pairs broadsheet editorial typography (*Zeitung*-inspired serif reading layout) with deliberate language-training mechanics: **4-mode intensive listening**, **proofreading dictation diffs**, **FSRS spaced-repetition vocabulary**, and **contextual grammar cloze drills**. Import the YouTube videos, podcasts, web articles, audio files, or texts you actually care about—and run everything on your own laptop, VPS, or NAS.
+![Today shows a reading lesson on the left and a listening lesson with audio on the right](docs/images/today.png)
 
-![Lingua Lab — Broadsheet Front Page](docs/images/today.png)
+## Set up with a coding assistant
 
----
+On GitHub, use the copy button at the top right of the box below. Paste the whole prompt into a coding assistant that can run commands on your computer, such as Codex, Antigravity or DeepSeek Harness. The assistant sets up the site. You choose your password in your browser.
 
-## ⚡ Lazy Mode: Let Your AI Agent Set It Up (3 Minutes)
-
-Open this repository in **Claude Code, Codex, Cursor, Antigravity, Windsurf, or OpenCode** and paste either prompt to run the guided [AGENT_SETUP.md](AGENT_SETUP.md) workflow.
-
-### Option 1 · Universal copy-paste prompt
+**Once you paste the prompt, follow along in the chat.** The assistant will send a setup link, wait for you to create your account, walk you through a lesson and leave you with instructions for your computer.
 
 ```text
-Read AGENT_SETUP.md and set up Lingua Lab for me in my language.
-Detect my local AI tools and ask the four setup questions in one message—letting me choose my own AI provider/model and my own YouTubers, podcasts, or reading materials (or recommend candidates for me to pick from).
-Start the site, seed starter lessons, import or subscribe only to the creators and materials I approve, then verify and send me the site and Studio links.
+Please help me set up Lingua Lab as a private language learning website on this computer. Guide me in English.
+The project is at https://github.com/WusLee-yz/lingua-lab
+
+Check for an existing installation and data first. Reuse them and preserve my lessons and settings.
+If the project is missing, clone it. Read the project README and AGENT_SETUP.md.
+In one message, ask which language I want to learn, my current level, which language to use for explanations and what to call the site.
+Also ask which YouTubers I want to follow (channel links or @handles) and how often to check each channel for new videos, for example every 6 hours. Let me skip subscriptions.
+Prefer running directly on my computer. Docker is optional. Start with the built-in lessons. Leave paid services and external imports off for now.
+Keep the website local to this computer and require sign-in to read lessons. Start the site and check the homepage, database and background worker.
+
+Walk me through the README from “Create your account” through “More help” in this chat so I can follow along without reopening the documentation.
+1. Send the actual setup link. Show me how to find the setup token privately on my computer, confirm the languages and select the example lessons. Wait for me to create my account in the browser. If I already have an account, help me sign in.
+2. Once I sign in, check which lesson I can open and guide me through a dictation or reading exercise. Show me how to shadow a speaker, retell a passage, save words and review them. If there are no examples, explain how to add my first lesson.
+3. Show me where to configure AI for lessons, import material, subscribe to channels and check jobs. If I chose channels, explain which videos the first check might import and whether I could be charged. Wait for my confirmation before enabling automatic lessons at each channel’s chosen interval. Avoid duplicate subscriptions.
+4. Leave me a short guide in the chat with links to the homepage and Studio, how to start and stop the site, where my data lives, how to back it up and how to invite others. Explain what happens on this computer when I close the browser, terminal or assistant, or put the computer to sleep. Use plain language that a complete beginner can understand.
+Keep passwords, tokens and keys on this computer. Never put them in the chat.
 ```
 
-### Option 2 · Japanese N3–N2 in one sentence
+Prefer to set it up yourself? Follow the [manual installation](#manual-installation) steps, then come back here to create your account.
 
-```text
-Follow AGENT_SETUP.md to build me a local Japanese N3–N2 site called 日本語ラボ with the subtitle 精読・精聴ジャーナル and English explanations, let me pick my AI engine/model, and let me choose which Japanese YouTubers, videos, or blog posts to subscribe to and import.
-```
+## Create your account
 
-> **No provider or material is forced on you.** You choose your language, deployment target, AI provider/model, and exact creators/sources. Starter lessons work with zero AI configuration.
+Once the site is running, both setup methods lead here. If you already have an account, just sign in.
 
----
+- **With a coding assistant**, open the link it sent you and follow its instructions to find the setup token on your computer. Keep using the addresses and folder paths it gave you.
+- **With a manual installation**, open the [setup page](http://127.0.0.1:8080/login?mode=setup) and use the token you just saw in your terminal.
 
-## Key Features
+You only need the setup token once. Anyone who can reach the setup page and has the token can create the owner account. Keep it private and out of screenshots.
 
-| Intensive Reading (`<ruby>` Furigana & Dictionary Links) | Listening Studio (Proofreading Dictation Diff) |
-| :---: | :---: |
-| ![Intensive Reading Workspace](docs/images/reading.png) | ![Listening Studio Dictation Diff](docs/images/listening.png) |
+Check the site title and languages. This example uses Chinese explanations for an English learner. If you already chose your languages, keep those settings.
 
-### Editorial Interface & Multi-Language Design
-- **6 UI languages, dynamic masthead** — Switch interface chrome between Chinese (`zh`), English (`en`), Japanese (`ja`), French (`fr`), Spanish (`es`), and German (`de`). Default masthead and subtitle follow your target language, while navigation and controls stay in your native language (e.g., Chinese/English menus while reading **日本語ラボ**, **Deutsch Lab**, **Français Lab**, **Español Lab**, or **English Lab**).
-- **Unified serif typography** — Broadsheet editorial typography with matched serif stacks across Latin and CJK scripts.
-- **5 built-in languages + extensible profiles** — Ships ready for **German (`de`)**, **English (`en`)**, **Japanese (`ja`)**, **French (`fr`)**, and **Spanish (`es`)**. Add any other language via `profiles/<code>.json` or **Studio → Site settings → Language profiles** ([guide](SELF_HOSTING.md#language-profiles-and-study-aids)).
+| Setting | What to choose for this example |
+| --- | --- |
+| Target language | English, for a short article and a 19-second recording |
+| Native language | Chinese, for translations and explanations in Chinese |
+| Add example lessons automatically | Leave this checked |
+| Setup token | Paste it into the setup page. Keep it out of the chat |
 
-### 4-Mode Intensive Listening Studio
-- **`LISTEN`** — Segment-by-segment playback, speed control, fine seek, A-B looping, and sentence bookmarks (`★`).
-- **`DICTATE`** — Proofreading word/character diff with language-aware segmentation (`Intl.Segmenter` for CJK/non-spaced scripts), optional case sensitivity (e.g., German nouns), built-in diacritic quick-insert bar (`ä ö ü ß`, `é è ç œ`, `ñ ¿ ¡`), and French/Spanish accent hints (with strict spelling toggle).
-- **`SHADOW`** — Adjustable playback speed with automatic segment looping.
-- **`RETELL`** — Active recall guided only by curated segment skeleton keywords.
+Choose a username and a password of at least eight characters, then create the owner account. If you used a coding assistant, go back to the chat and say **“I’ve created my account.”** The assistant can now walk you through your first lesson.
 
-### Intensive Reading Workspace
-- **Distraction-free broadsheet layout** with a toggleable dotted translation mask.
-- **Inline vocabulary & grammar notes** — Instant lookup for morphology, meaning, collocations, and one-click capture into your personal FSRS deck; grammar annotations link directly to the rule catalog.
-- **Japanese `<ruby>` furigana toggle (`G`)** — Places readings cleanly above kanji while keeping okurigana in line; toggling it off also hides readings on FSRS review fronts.
-- **Authentic audio & real dictionaries** — No noisy IPA clutter or robotic browser TTS; jump straight to external dictionaries (e.g., DWDS, Duden, Jisho) and native-speaker pronunciations on Forvo.
+## Try dictation
 
-### FSRS Vocabulary & Grammar Cloze Drills
-- **Per-user FSRS spaced repetition** (`Again / Hard / Good / Easy`) preserving source sentence, translation, matched form, reading, collocations, and editable notes.
-- **Gender badges & article drills** — German, French, and Spanish nouns get `M`/`F`/`N` badges; press `M` in review to hide articles (`___ Treffpunkt` → `der Treffpunkt`).
-- **Anki `.tsv` export** for any filtered vocabulary slice.
-- **Grammar catalog** with language-specific categories, 3-state mastery (`unmastered` / `watch` / `mastered`), dictation-error linkage, and contextual cloze exercises.
+The listening example is available in English. If you’re learning another language, open a reading lesson from **Today** and skip to the next section.
 
-### 5 Material Sources + Background Subscriptions
-1. **YouTube** — Manual/auto captions, pasted SRT/VTT, or Whisper ASR fallback. Uses `json3` word-level timings so playback stops cleanly at speech pauses, strips sound cues (`[Music]`, `[音楽]`), and lets you inspect duration & captions before running an import.
-2. **Web Articles** — Clean main-text extraction powered by `trafilatura`.
-3. **Raw Text / Markdown** — Paste essays, news excerpts, transcripts, or textbook passages directly.
-4. **Audio Uploads** — MP3, M4A, WAV, OGG, OPUS, WebM, or FLAC (streamed via HTTP `Range`) paired with Whisper ASR or SRT/VTT.
-5. **Podcast RSS & Subscriptions** — Import single episodes or subscribe to YouTube channels (`@handle` / URL), RSS reading feeds, and Podcast RSS checked automatically by the background worker.
+From **Today**, open *Ten Quiet Minutes* and choose **Dictate**. Listen to the first sentence, type what you heard and select **Check answer**. In the example below, the learner wrote *minute* instead of *minutes* and missed *reading*.
 
-### Web `/studio` Console & Multi-User Isolation
-- Inspect YouTube videos, monitor import jobs, open finished lessons directly, retry failed jobs in one click, manage subscriptions, upload `cookies.txt`, and configure providers—all from `/studio`.
-- Built-in `scrypt` authentication with HTTP-only session cookies, `ALLOW_REGISTRATION=false` by default, and owner-issued limited-use/expiring **invite codes** for study groups. Members share lessons while keeping `progress`, `vocab`, and `grammar` strictly isolated per account. Toggle `PUBLIC_READ=true` for a public read-only journal or `false` for private use.
+![The correction highlights the missing plural ending and the omitted word in red](docs/images/listening.png)
 
-![Lingua Lab — Self-Hosted Studio Console](docs/images/studio.png)
+In the text box, press `Ctrl+Enter` to replay the sentence or `Enter` to check your answer. For speaking practice, use **Shadow** to repeat after the speaker, then **Retell** to say it in your own words using just the keywords.
 
----
+## Save new words as you read
 
-## Bring Your Own AI (Universal Support, Zero Default Models)
+Open *How Pocket Forests Cool City Blocks* and select an underlined word to see its meaning. Save it to **Vocabulary** to review it later in the original sentence. Rate how hard it was to remember, and Lingua Lab will schedule your next review. In **Grammar**, you can fill in the blanks in sentences from past lessons.
 
-Lingua Lab works with every major LLM API and local coding CLI, and **never hardcodes a default model**—`LLM_MODEL` and `ASR_MODEL` start blank so you always specify the exact model you want. URL presets in `/studio` fill only the Base URL and never overwrite your model input.
+![A reading lesson with translations, vocabulary and grammar notes](docs/images/reading.png)
 
-| Engine | `LLM_PROVIDER` | Docker | Local Host | Notes |
-| --- | --- | :---: | :---: | --- |
-| **OpenAI-compatible API** | `openai` | Yes | Yes | Works with OpenAI, DeepSeek, OpenRouter, Groq, xAI, Ollama, vLLM, and any `/v1/chat/completions` endpoint |
-| **Anthropic Claude API** | `anthropic` | Yes | Yes | Native Claude Messages API (`/v1/messages`, `x-api-key`) |
-| **Google Gemini API** | `gemini` | Yes | Yes | Native Gemini API (`/models/{model}:generateContent`, `x-goog-api-key`) |
-| **Local Codex CLI** | `codex` | — | Yes | Runs `codex exec` with your signed-in ChatGPT/Codex subscription (`$0` extra API cost; optional model) |
-| **Local Claude Code CLI** | `claude` | — | Yes | Runs `claude -p` with your signed-in Claude subscription (`$0` extra API cost; optional model) |
+- Reading examples are available in English, German, Japanese, French and Spanish. The English listening example uses synthetic narration. You can also [add another language](SELF_HOSTING.md#language-profiles-and-study-aids).
+- Menus and explanations for example lessons are available in Chinese, English, Japanese, French, Spanish and German. Changing the interface language leaves existing translations as they are.
+- **No examples in sight?** Sign in as the owner, go to **Studio → Jobs → Example lessons**, choose a language and select **Add examples**.
 
-> Speech-to-text (ASR) is optional: caption-only mode (`none`) works out of the box, or configure an OpenAI-compatible Whisper API (OpenAI, Groq, self-hosted Speaches) or local `faster-whisper`. See [SELF_HOSTING.md](SELF_HOSTING.md#6-asr-speech-to-text-recipes).
+## Import your own material
 
----
+**Why configure AI if an assistant already set up the site?** You can study the built-in examples right away. Lingua Lab doesn’t automatically use your coding assistant’s model. You only need to configure a model when you want to turn your own material into lessons.
 
-## 3-Minute Quick Start (Docker Compose)
+Open the Studio link your assistant gave you or the [default local Studio page](http://127.0.0.1:8080/studio). Select **Configure AI**, choose a provider, enter the model and save. **If the import button shows a lock, complete this step first.** A cloud provider receives the material it processes and may charge for usage.
 
-### Prerequisites
-- Docker & Docker Compose v2.24+ (`docker compose`)
-- Starter lessons work immediately with no AI key. Configure your chosen AI provider in `/studio` whenever you are ready to import your own materials.
+For a first import, go to **Import → Text** and paste a short passage you wrote in the language you’re learning. Check the target and native languages, then select **Queue Import Job**. Open **Jobs** to follow its progress and open the finished lesson.
 
-### 1. Clone and configure
+| What you have | Where to start |
+| --- | --- |
+| A web article or a passage | Enter the URL under **Web** or paste the passage under **Text** |
+| A YouTube video | Check for captions first. You can also supply SRT or VTT subtitles |
+| An audio file or a podcast | Choose **Audio** or **Podcast**. Without a transcript, [set up speech recognition](SELF_HOSTING.md#6-asr-speech-to-text-recipes) |
+| A channel or publication you follow | Add a YouTube channel or RSS feed under **Sources** |
 
-> Upgrading from an older `./data` host bind mount? [Migrate your existing data](SELF_HOSTING.md#migrating-from-a-host-directory) first.
+![Studio shows the import options and job queue](docs/images/studio.png)
 
-```bash
+## Turn new YouTube videos into listening lessons automatically
+
+**Already picked channels during setup?** Check your channels and their schedules under **Studio → Sources**. If the assistant enabled them, go straight to **Jobs** to find your new lessons.
+
+To add a channel yourself, configure AI in **Studio** first. Suppose you want to check every six hours and use only videos up to 15 minutes long.
+
+1. Open **Studio → Sources** and choose **YouTube · Channel / Playlist**. Give the source a name and paste the channel link or `@handle`.
+2. Choose the target language, native language and level. Enter `6` for **Check Interval (hrs)** and `900` for **Max Duration (sec)**. Select **Add Subscription**. Each channel can have its own schedule.
+3. Select **Run now** to try it right away. Open **Jobs** to follow progress and find new lessons. To pause automatic checks, select **Disable** next to the channel.
+
+Each check looks at the five most recent videos and selects up to three it hasn’t processed for that subscription. The first check may include videos published before you subscribed. If a video has no usable captions, you’ll need to [set up speech recognition](SELF_HOSTING.md#6-asr-speech-to-text-recipes).
+
+### Will I still get new lessons if I close the browser?
+
+**Yes, as long as Lingua Lab is running.** You use the browser to study. Lingua Lab checks channels and creates lessons in the background.
+
+- **If a coding assistant started the site**, check the instructions it left you. If it used a temporary terminal, quitting the assistant may also stop the site.
+- **If you started the site directly in a terminal**, you can close the browser. Keep that terminal window open. Closing it or pressing `Ctrl+C` stops the site.
+- **If you used Docker**, you can close both the browser and terminal. Keep Docker and its `lingualab` container running.
+
+**Can I turn off my computer?** If it hosts the site, you can turn off the screen. Automatic checks pause while the computer is asleep or off. They resume once the computer is online and Lingua Lab is running again.
+
+If another computer, such as a server or NAS, keeps the site running, you can turn off your own computer and still get new lessons.
+
+## Will I keep my progress if I stop the site?
+
+**Yes.** If you used a coding assistant, save the homepage link, startup instructions and data location it gave you. Start the site the same way next time, using the same data folder or volume, to pick up where you left off. Before changing computers, follow the assistant’s instructions to stop the site and back up your data.
+
+For a manual installation, follow the steps for the method you chose.
+
+- **Running directly on your computer** — Press `Ctrl+C` in the terminal that started the site. Next time, open the project folder in a terminal and run `uv run --project server --frozen lingualab-server`. Lessons and progress live in the project’s `data/` folder. Stop the site and back up that entire folder before changing computers.
+- **Running with Docker** — In the project folder, run `docker compose stop` to pause the site and `docker compose start` to resume. Docker stores your data in the `lingualab_data` volume. **Never use `docker compose down -v` to stop the site. It deletes the data volume.** Make a [full backup](SELF_HOSTING.md#full-backup) before changing computers.
+
+The two methods store data in different places. Migrate your data before switching methods. A JSON export alone cannot restore the whole site.
+
+By default, a new site is only accessible on your computer and requires sign-in. Invited learners share lessons. Each person has their own progress, vocabulary and grammar records.
+
+## More help
+
+- [Guided setup with a coding assistant](AGENT_SETUP.md) · [Server or NAS deployment](SELF_HOSTING.md) · [Inviting study partners](SELF_HOSTING.md#8-multi-user--small-circle-invite-workflow)
+- [Choosing an AI provider](SELF_HOSTING.md#5-llm-providers) · [Troubleshooting](SELF_HOSTING.md#10-troubleshooting--security-notes)
+- [Local development and tests](CONTRIBUTING.md) · [Lesson data format](SCHEMA.md) · [MIT license](LICENSE)
+
+The example lessons are original. Before importing or sharing other material, make sure you have the right to use it and follow the source platform’s terms.
+
+## Manual installation
+
+**Docker is optional.** Choose either a direct installation or Docker. If an earlier version stored your lessons in `./data`, read the [migration instructions](SELF_HOSTING.md#migrating-from-a-host-directory) before switching to Docker.
+
+### 1. Download the project
+
+Install Git, open a terminal and run these commands. If you already have the project, open its folder instead.
+
+```sh
 git clone https://github.com/WusLee-yz/lingua-lab.git
 cd lingua-lab
-cp .env.example .env
-chmod 600 .env
 ```
 
-Leave `ADMIN_USERNAME` and `ADMIN_PASSWORD` blank to use the browser setup wizard (set `SETUP_TOKEN` to a random secret, or leave it blank for an auto-generated one-time token). To skip the wizard, set **both** `ADMIN_USERNAME` and `ADMIN_PASSWORD` (8+ characters) before first boot.
+### 2. Choose how to start the site
 
-> **Check who can read your lessons.** New sites require sign-in to read shared lessons and play audio. For personal use, set `PUBLIC_READ=false` in `.env` before starting. On an existing site, turn off **Studio → Site settings → Allow public access** and save. Saved settings override environment defaults.
+**Option A · Run directly on your computer**
 
-### 2. Start the container
+This works on macOS, Linux and Windows with WSL. You’ll need Node.js 24 or later with npm, Python 3.13 or later, and uv. Install FFmpeg if you plan to work with audio.
 
-```bash
-docker compose up -d
-```
-
-By default, HTTP binds only to localhost (`BIND_HOST=127.0.0.1`, `PORT=8080`). For public HTTPS access on a VPS, keep loopback binding, copy `Caddyfile.example` to `Caddyfile`, set `SITE_DOMAIN` and `COOKIE_SECURE=true` in `.env`, and run:
-
-```bash
-docker compose --profile https up -d
-```
-
-See the [Caddy HTTPS guide](SELF_HOSTING.md#3-automatic-https-with-caddy-recommended) for DNS, firewall, and Nginx instructions.
-
-### 3. Complete first-run setup
-
-1. Open `http://127.0.0.1:8080/login?mode=setup` (or `/login?mode=setup` on your HTTPS domain).
-2. Choose your **target language** and **native language** first, review the masthead, and keep **Add example lessons automatically** checked for instant starter lessons.
-3. Enter your `SETUP_TOKEN` (if auto-generated, inspect `docker compose exec -T lingualab cat /data/.setup_token` privately) and create your owner account.
-4. Open `/studio → Settings` to pick your AI provider & model, then import your own videos, articles, podcasts, or texts under **Import** and **Subscriptions**.
-
-<details>
-<summary>Backup & restore the Docker data volume</summary>
-
-Run from the repository root. A full backup briefly stops the app. Keep archives and a separate copy of `.env` private.
-
-```bash
-(
-  set -e
-  umask 077
-  mkdir -p "$HOME/lingualab-backups"
-  archive="$HOME/lingualab-backups/$(date +%Y%m%d-%H%M%S).tar.gz"
-  docker compose stop lingualab
-  trap 'docker compose start lingualab' EXIT
-  docker run --rm -v lingualab_data:/data:ro alpine:3 \
-    sh -ec 'test -s /data/app.db && tar -czf - -C /data .' > "$archive"
-  tar -tzf "$archive" >/dev/null
-  echo "$archive"
-)
-```
-
-Restore only to a fresh host with no existing `lingualab_data` volume (replace `YYYYMMDD-HHMMSS.tar.gz`):
-
-```bash
-(
-  set -e
-  docker compose create --build --no-recreate lingualab
-  (
-    cd "$HOME/lingualab-backups"
-    docker run --rm -v lingualab_data:/data -v "$PWD":/backup:ro alpine:3 \
-      sh -ec 'test ! -e /data/app.db
-              tar -xzf /backup/YYYYMMDD-HHMMSS.tar.gz -C /data
-              test -s /data/app.db'
-  )
-  docker compose run --rm --no-deps --user root --entrypoint chown lingualab -R lingualab:lingualab /data
-  docker compose up -d
-)
-```
-
-See [Backup & Restore](SELF_HOSTING.md#9-backup--restore) for online SQLite snapshots and migration steps.
-
-</details>
-
----
-
-## Architecture Overview
-
-```text
-+-----------------------------------------------------------------------+
-|                    Static Frontend (Astro + Svelte 5)                 |
-|  Today · Reading · Listening · Vocabulary (FSRS) · Grammar · Archive  |
-|                  /login (Auth/Setup) · /studio (Admin)                |
-+-----------------------------------+-----------------------------------+
-                                    |  REST API (/api/*)
-                                    v
-+-----------------------------------------------------------------------+
-|                Self-Hosted Backend (FastAPI + Uvicorn)                |
-|  - SQLite WAL (/data/app.db): users, sessions, invites, lessons,      |
-|    per-user study state, subscriptions, jobs, encrypted/local config  |
-|  - HTTP Range media streaming (/api/media/<id>)                       |
-|  - Async Worker: yt-dlp, trafilatura, RSS/Podcast, Whisper ASR,       |
-|    Universal LLM Adapters (OpenAI / Anthropic / Gemini / Codex / CC)  |
-+-----------------------------------------------------------------------+
-```
-
-- **Persistent storage** — Docker mounts the named volume `lingualab_data` at `/data` for SQLite, uploaded audio, custom profiles, and optional YouTube cookies.
-- **Multi-arch Docker image** — Builds cleanly for `linux/amd64` and `linux/arm64` (x86 VPS, ARM cloud, Raspberry Pi, NAS).
-- **Backward compatibility** — Auto-detects `GET /api/config` at runtime and maintains Schema v1 / MoEngine static-host compatibility (details in [SCHEMA.md](SCHEMA.md)).
-
----
-
-## Local Development
-
-```bash
-# 1. Frontend (Node.js 24+)
+```sh
 npm ci
-npm run check && npm test
-npm run build        # compiles static site to dist/
-
-# 2. Self-hosted backend (Python 3.13+ & uv)
-cd server
-uv sync
-uv run pytest -v
-HOST=127.0.0.1 PUBLIC_READ=false DATA_DIR=./data STATIC_DIR=../dist PROFILES_DIR=../profiles uv run lingualab-server
+npm run build
+uv run --project server --frozen lingualab-server
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for live frontend dev (`npm run dev`), adding language profiles, and full test commands.
+Leave this terminal running. Open a second terminal in the same `lingua-lab` folder and run this command to see your setup token.
 
----
+```sh
+cat data/.setup_token
+```
 
-## Documentation
+**Option B · Run with Docker**
 
-| Document | Contents |
-| --- | --- |
-| [AGENT_SETUP.md](AGENT_SETUP.md) | Step-by-step playbook for AI coding agents to set up Lingua Lab interactively |
-| [SELF_HOSTING.md](SELF_HOSTING.md) | VPS/NAS sizing, Docker Compose, Caddy & Nginx HTTPS, LLM & ASR recipes, YouTube `cookies.txt` & proxy, multi-user invites, backup/restore |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Adding Language Profiles (`profiles/<code>.json`), local dev workflow, test suites, PR checklist |
-| [SCHEMA.md](SCHEMA.md) | Schema v2 multi-language specification and Schema v1 backward-compatibility rules |
+If Docker is installed and running with Docker Compose 2.24 or later, skip Option A and run these commands in the project folder.
 
----
+```sh
+docker compose up -d --build --wait
+docker compose exec -T lingualab cat /data/.setup_token
+```
 
-## Copyright & Fair Use Notice
-
-Lingua Lab is an open-source, self-hosted personal language-study tool.
-
-- The starter lessons are original examples. The English listening lesson includes a 19-second AI-generated narration with sentence timings. New examples use the configured native language for explanations (Chinese, English, German, Japanese, French or Spanish, with English as the fallback). Existing lessons keep their original explanations.
-- Lingua Lab does **not** redistribute third-party videos, podcasts, or articles. When importing external URLs, audio files, or texts into your private instance, you are responsible for complying with applicable copyright laws and the terms of service of your chosen sources.
-
----
-
-## License
-
-Released under the [MIT License](LICENSE).
+Once the site is running, return to [Create your account](#create-your-account). On future visits, open the [homepage](http://127.0.0.1:8080/) to continue learning.

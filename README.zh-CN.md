@@ -1,252 +1,180 @@
 # Lingua Lab
 
-**开源、可自托管的任意语种精听与精读学习日志。**
+[English](README.md) · **简体中文** · [让编程助手帮你搭建](#让编程助手帮你搭建) · [手动安装](#手动安装) · [创建自己的账号](#创建自己的账号) · [导入自己的材料](#导入自己的材料)
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+Lingua Lab 是一个可以装在自己电脑上的外语学习网站。把喜欢的文章、视频或播客做成课，逐句听写，点开生词，再回到原句里复习。
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Self-Hosted](https://img.shields.io/badge/Self--Hosted-Docker%20%7C%20Host-111111)
-![Stack](https://img.shields.io/badge/Stack-Astro%20%C2%B7%20Svelte%205%20%C2%B7%20FastAPI%20%C2%B7%20SQLite-555555)
+**想先试一节课？** 选英语就能同时体验精读和精听。示例课随程序提供，无需 AI 密钥。
 
-Lingua Lab 将经典德式报刊排版美学（*Zeitung* 衬线阅读版面）与刻意练习方法结合起来：**四模式精听训练**、**校对级听写 Diff**、**FSRS 间隔重复生词本**与**语境化语法挖空练习**。把你真正想学、想看的 YouTube 视频、播客、网页文章、本地音频或纯文本导入自己的私密站点，在个人电脑、VPS 或 NAS 上轻松部署。
+![今日版面左侧是精读文章，右侧是带朗读的精听课](docs/images/zh/today.png)
 
-![Lingua Lab — 报刊首页视图](docs/images/today.png)
+## 让编程助手帮你搭建
 
----
+在 GitHub 上，点下方代码块右上角的复制按钮，把整段话粘贴给能在你电脑上运行命令的编程助手，例如 Codex, Antigravity 或者 Deepseek Harness。助手会帮你搭好网站，你自己在浏览器里设置密码。
 
-## ⚡ 懒人一键搭建：复制给你的 AI Agent（3 分钟搞定）
-
-用 **Claude Code、Codex、Cursor、Antigravity、Windsurf 或 OpenCode** 打开本仓库，复制下面任意一段话，Agent 就会按 [AGENT_SETUP.md](AGENT_SETUP.md) 引导完成搭建。
-
-### 方式一 · 通用提示词，复制即用
+**复制后，跟着助手的消息操作就行。** 它会发来设置链接，等你建好账号，再带你试学第一课，最后给你一份适合这台电脑的使用说明。
 
 ```text
-请阅读 AGENT_SETUP.md，全程用中文帮我搭建 Lingua Lab。
-先检测本机可用的 AI 工具，再一次性问我四个搭建问题，让我自己选择 AI 服务商/模型，并让我自己挑选想订阅的 YouTuber / 播客 / 精读材料（或者按我的兴趣推荐几个候选让我勾选）。
-启动网站，添加示例课，只导入和订阅我确认的创作者与素材，最后验证并发给我首页和工作室的链接。
+请用中文帮我在这台电脑上搭建私人语言学习网站 Lingua Lab。
+项目地址是 https://github.com/WusLee-yz/lingua-lab
+
+先检查本机有没有这个项目和已有数据。有就沿用，别覆盖我的课程或设置。
+没有就克隆项目，阅读项目的 README 和 AGENT_SETUP.md。
+一次问清我想学的语言、目前水平、讲解语言和站点名称。
+同时问我想订阅哪些 YouTuber（频道链接或 @账号），每个频道多久检查一次新视频（比如每 6 小时）。我也可以暂不订阅。
+优先直接在本机运行，无需 Docker。先用内置示例课，不配置付费服务，不导入外部材料。
+网站只允许本机访问，需要登录才能阅读。请实际启动并检查首页、数据库和后台任务。
+
+请按 README 从「创建自己的账号」到「更多帮助」的内容，分步在对话里带我操作，让我不用再打开文档。
+1. 发我实际的设置链接，教我在本机查看初始化令牌、确认语言和勾选示例课。等我在浏览器里建好账号再继续。已有账号就引导我登录。
+2. 登录后，帮我确认能打开哪节课，带我练一次听写或精读。教我跟读、复述、收藏生词和复习。没有示例课时，告诉我怎么添加第一课。
+3. 教我在哪里配置制课用的 AI、导入材料、订阅频道和查看任务。如果我选了频道，先说明首次检查可能导入哪些视频、是否收费，经我确认后再按各自的周期启用自动制课。避免重复订阅。
+4. 最后在对话里留一份简短的使用说明，附上首页和管理页链接、启停方法、数据位置、备份步骤和邀请伙伴的方法。结合这次安装，说明关掉浏览器、终端、助手或让电脑休眠各有什么影响。用即使是什么都不懂的人也能看懂的话说。
+密码、令牌和密钥只在本机输入，不要发到聊天里。
 ```
 
-### 方式二 · 一句话搭建日语 N3–N2 学习站
+想自己搭建？先完成[手动安装](#手动安装)，再回来创建账号。
 
-```text
-请按 AGENT_SETUP.md 在本机搭建一个名为「日本語ラボ」的日语 N3–N2 精听精读站，副标题为「精読・精聴ジャーナル」，用中文讲解，让我自己选择 AI 引擎与模型，并让我挑选想订阅或导入的日语 YouTuber、视频或博客文章。
-```
+## 创建自己的账号
 
-> **全程不强迫任何默认模型或素材。** 学习语种、部署位置、AI 服务商与模型、以及要订阅的创作者全部由你自主决定；体验内置示例课无需配置 AI。
+网站启动后，两种安装方式都从这一步开始。已有账号可以直接登录。
 
----
+- **用助手搭建的**，打开助手发来的设置链接，按它的提示在本机查看初始化令牌。以后也用它给你的网址和文件夹路径。
+- **自己安装的**，打开[首次设置页面](http://127.0.0.1:8080/login?mode=setup)，用刚才在终端里查看的令牌。
 
-## 核心特性
+初始化令牌只用于首次建站。能打开设置页且持有令牌的人可以创建站长账号，请勿分享或截图。
 
-| 精读工作台（日语 `<ruby>` 振假名与外部词典） | 四模式精听（校对级听写 Diff） |
-| :---: | :---: |
-| ![精读工作台](docs/images/reading.png) | ![精听与听写 Diff](docs/images/listening.png) |
+核对站点标题和语言。下表以用中文学英语为例，已经选好语言的用户可以保留自己的设置。
 
-### 报刊级排版与多语种界面
-- **六种界面语言，动态报头** — 自托管界面支持中文（`zh`）、英语（`en`）、日语（`ja`）、法语（`fr`）、西班牙语（`es`）和德语（`de`）。报头与副标题随学习语言自动切换，导航与控制区保持母语显示（例如用中文界面学习 **日本語ラボ**、**Deutsch Lab**、**Français Lab**、**Español Lab** 或 **English Lab**）。
-- **全语种统一衬线排版** — 拉丁字母与中日文均采用协调的报刊衬线字体栈。
-- **5 种内置语种 + 可扩展语言配置** — 开箱支持 **德语（`de`）**、**英语（`en`）**、**日语（`ja`）**、**法语（`fr`）**、**西班牙语（`es`）**；可通过 `profiles/<code>.json` 或 **管理 → 站点设置 → 语言配置** 扩展任意语种（详见[语言配置指南](SELF_HOSTING.md#language-profiles-and-study-aids)）。
+| 设置 | 第一次可以这样选 |
+| --- | --- |
+| 学习语言 | 选「英语」，获得一篇短文和一段 19 秒的朗读 |
+| 母语 | 选「中文」，用中文看翻译和讲解 |
+| 自动添加示例课程 | 保持勾选 |
+| 初始化令牌 | 把令牌粘贴到设置页，别发给助手 |
 
-### 四模式精听训练（Listening Studio）
-- **`LISTEN`（精听）** — 分句播放、倍速控制、精准跳转、单句循环与重点句收藏（`★`）。
-- **`DICTATE`（听写）** — 校对级逐词/逐字 Diff 对比，内置语种感知分词（对日语等无空格语种自动启用 `Intl.Segmenter`）、可选大小写敏感（如德语名词大写）、特殊字符快捷输入条（`ä ö ü ß`、`é è ç œ`、`ñ ¿ ¡`）与法/西语重音提示（可切严格模式）。
-- **`SHADOW`（跟读）** — 倍速调节与单句自动循环跟读。
-- **`RETELL`（复述）** — 隐藏原文，仅展示本句骨架关键词辅助主动输出。
+填写用户名和至少 8 个字符的密码，创建站长账号。如果是助手帮你搭建的，回到对话告诉它 **「我建好账号了」**，它就可以接着带你试学。
 
-### 报刊级精读工作台（Intensive Reading）
-- **专注阅读版面**，默认以点阵遮罩隐藏对译，按需展开。
-- **行内词汇与语法标注** — 点击即查词形变化、释义与搭配，一键收入个人 FSRS 生词本；语法注释与全站语法库联动。
-- **日语 `<ruby>` 振假名开关（`G`）** — 振假名精准标于汉字上方且保留送假名；关闭后 FSRS 复习卡片正面同步隐藏读音。
-- **干净无冗余** — 不堆砌杂乱音标或机械浏览器朗读；支持直达权威外部词典（DWDS、Duden、Jisho 等）与 Forvo 原声发音。
+## 听写第一句
 
-### FSRS 生词本与语法挖空练习
-- **账号独立的 FSRS 间隔重复词库**（`Again / Hard / Good / Easy`），完整保留原句、译文、命中词形、读音、搭配与个人笔记。
-- **词性/冠词自测** — 德/法/西语名词自动标注 `M`/`F`/`N`；复习时按 `M` 隐藏冠词自测（`___ Treffpunkt` → `der Treffpunkt`）。
-- **Anki 导出** — 支持按筛选条件导出 `.tsv` 文件。
-- **语法索引库** — 按语种专属语法分类管理，支持三态掌握度（`未掌握 / 关注 / 已掌握`）、听写错题关联与语境挖空测试。
+精听示例目前只有英语。学其他语言时，可以跳到下一节，用「今日」里的精读课练习。
 
-### 5 种素材来源 + 后台自动订阅
-1. **YouTube 视频** — 支持人工/自动字幕、手动粘贴 SRT/VTT 或回退 Whisper ASR；基于 `json3` 逐词时间戳对齐语音停顿，自动过滤 `[音楽]`、`[Music]` 等音效标签，并支持导入前预检时长与字幕轨道。
-2. **网页文章** — 使用 `trafilatura` 自动提取正文生成精读课。
-3. **纯文本 / Markdown** — 直接粘贴文章、文稿或教材段落。
-4. **本地音频上传** — 支持 MP3、M4A、WAV、OGG、OPUS、WebM、FLAC（HTTP `Range` 分片流式播放），配合 Whisper ASR 或 SRT/VTT。
-5. **播客 RSS 与自动订阅** — 导入单集播客，或订阅 YouTube 频道（`@handle` / 链接）、RSS 精读源和播客 RSS，由后台 Worker 定时更新。
+从「今日」进入精听课 *Ten Quiet Minutes*，切到「听写」。听完第一句，写下听到的内容，点「核对」。下图中，学习者把 *minutes* 写成了 *minute*，还漏听了 *reading*。
 
-### Web `/studio` 管理台与多用户隔离
-- 在浏览器中完成 YouTube 预检、任务队列查看、一键打开成品课、失败重试、订阅管理、`cookies.txt` 上传与 AI 配置。
-- 内置 `scrypt` 认证与 HTTP-only Cookie，默认关闭开放注册（`ALLOW_REGISTRATION=false`），支持站长签发限次/限时**邀请码**。成员共享课程库，学习进度、词库和语法状态按账号严格隔离；可通过 `PUBLIC_READ` 自由切换公开只读或完全私有。
+![听写核对结果用红色标出单复数错误和漏掉的单词](docs/images/zh/listening.png)
 
-![Lingua Lab — 自托管 /studio 管理台](docs/images/studio.png)
+在听写框里，按 `Ctrl+Enter` 重听，按 `Enter` 核对。想练口语，可以切到「跟读」模仿原句，再看着关键词「复述」。
 
----
+## 读文章时记录生词
 
-## 通用 AI 引擎（全主流兼容，无默认模型）
+打开精读课 *How Pocket Forests Cool City Blocks*，点带下划线的词看讲解。收藏后，在「词库」复习时还能看到原句。每次按记忆难度评分，系统会安排下次复习。语法页也可以用学过的句子做填空。
 
-Lingua Lab 原生支持主流 AI API 与本地 CLI，且**不预填任何默认模型**——`LLM_MODEL` 与 `ASR_MODEL` 默认为空，快捷地址预设只填 Base URL、绝不覆盖模型输入，完全由你指定使用的模型。
+![精读文章和对应的翻译、生词及语法讲解](docs/images/zh/reading.png)
 
-| 引擎类型 | `LLM_PROVIDER` | Docker | 宿主机 | 说明 |
-| --- | --- | :---: | :---: | --- |
-| **OpenAI 兼容 API** | `openai` | 支持 | 支持 | 兼容 OpenAI、DeepSeek、OpenRouter、Groq、xAI、Ollama、vLLM 等任意 `/v1/chat/completions` 接口 |
-| **Anthropic Claude API** | `anthropic` | 支持 | 支持 | 原生 Claude Messages API（`/v1/messages`，`x-api-key`） |
-| **Google Gemini API** | `gemini` | 支持 | 支持 | 原生 Gemini API（`/models/{model}:generateContent`，`x-goog-api-key`） |
-| **本地 Codex CLI** | `codex` | — | 支持 | 调用宿主机已登录的 ChatGPT/Codex 订阅（`codex exec`，无需额外 API 费；模型选填） |
-| **本地 Claude Code CLI** | `claude` | — | 支持 | 调用宿主机已登录的 Claude 订阅（`claude -p`，无需额外 API 费；模型选填） |
+- 内置英语、德语、日语、法语和西班牙语的精读示例。英语精听示例使用合成朗读。也可以[添加其他学习语言](SELF_HOSTING.md#language-profiles-and-study-aids)。
+- 界面和示例讲解支持中文、英语、日语、法语、西班牙语和德语。切换界面语言会改变菜单和按钮，已生成的翻译保持原样。
+- **没看到示例课？** 以站长身份打开「管理 → 任务 → 示例课程」，选中语言后点「添加示例」。
 
-> 语音识别（ASR）为可选项：默认「仅字幕」模式开箱即可使用；需要转写无字幕音频时，可配置兼容 OpenAI 的 Whisper API（OpenAI、Groq、自托管 Speaches 等）或本地 `faster-whisper`，详见 [SELF_HOSTING.md](SELF_HOSTING.md#6-asr-speech-to-text-recipes)。
+## 导入自己的材料
 
----
+**已经用助手搭好了网站，为什么还要配置 AI？** 示例课可以直接学。网站不会自动沿用编程助手的模型，想用自己的材料制课时才需要配置。
 
-## 3 分钟快速开始（Docker Compose）
+打开助手发来的管理页或[本机默认管理页](http://127.0.0.1:8080/studio)，点「配置 AI」，选择服务、填写模型并保存。**看到导入按钮上的锁时，先完成这一步。** 使用云端服务时，所选服务会收到待处理的材料，也可能按用量收费。
 
-### 环境要求
-- 已安装 Docker 与 Docker Compose v2.24+（`docker compose`）
-- 体验示例课无需任何 API Key；准备导入自己的素材时，再到 `/studio` 配置偏好的 AI 服务商与模型即可。
+第一次可以从一小段文字开始。在「导入 → 文本」粘贴自己写的外语短文，确认学习语言和母语，点「开始导入生成」。到「任务」查看进度，完成后就能打开新课。
 
-### 1. 克隆仓库并准备配置
+| 手上的材料 | 选择哪个入口 |
+| --- | --- |
+| 网页文章或一段文字 | 「网页」填链接，或在「文本」粘贴正文 |
+| YouTube 视频 | 先检查字幕，也能手动提供 SRT 或 VTT 字幕 |
+| 音频文件或播客 | 选「音频」或「播客」。没有字幕时需要[配置语音转写](SELF_HOSTING.md#6-asr-speech-to-text-recipes) |
+| 想持续跟进的频道或专栏 | 在「订阅源」添加 YouTube 频道或 RSS 地址 |
 
-> 旧版若使用宿主机 `./data` 目录挂载，请先[迁移原有数据](SELF_HOSTING.md#migrating-from-a-host-directory)。
+![管理页中的材料导入选项和任务队列](docs/images/zh/studio.png)
 
-```bash
+## 订阅 YouTube 频道，把新视频自动做成精听课
+
+**建站时已经选好频道？** 先到「管理 → 订阅源」核对频道和检查周期。如果助手已帮你启用订阅，直接到「任务」查看新课即可。
+
+想自己添加频道，先在「管理」里配置好 AI。假设你想每 6 小时检查一次，只学 15 分钟以内的视频，可以这样设置。
+
+1. 打开「管理 → 订阅源」，选择「YouTube · 频道 / 播放列表」。填好来源名称，粘贴频道链接或 `@账号`。
+2. 选好学习语言、母语和难度。在「检查周期（小时）」填 `6`，在「最大时长（秒）」填 `900`，点「添加订阅源」。每个频道可以设置不同的检查周期。
+3. 想现在试一次，点「立即运行」，到「任务」查看进度和新课。想暂停自动检查，点频道旁的「停用」。
+
+每次检查会从频道最近的 5 条视频中，最多选 3 条尚未处理的视频。首次检查可能包含订阅前发布的视频。没有可用字幕时，需要[配置语音转写](SELF_HOSTING.md#6-asr-speech-to-text-recipes)。
+
+### 关掉浏览器，还会自动生成新课吗？
+
+**会，只要 Lingua Lab 还在运行。** 你用浏览器看课，Lingua Lab 在后台检查频道、制作新课。
+
+- **让助手搭建的**，看看它留给你的使用说明。如果网站在助手的临时终端里运行，退出助手也可能让网站停止。
+- **手动在本机启动**，可以关浏览器。请保留启动网站的终端窗口，关掉它或按 `Ctrl+C` 都会让网站停止运行。
+- **用 Docker 启动**，浏览器和终端都可以关。请让 Docker 和里面的 `lingualab` 容器继续运行。
+
+**电脑可以关机吗？** 如果网站装在这台电脑上，可以关屏幕。电脑休眠或关机时，自动检查会暂停。等电脑联网、Lingua Lab 恢复运行后，检查就会继续。
+
+如果网站装在另一台一直运行的服务器或 NAS 上，你自己的电脑关机也不影响自动制课。
+
+## 关掉网站后，进度还在吗？
+
+**还在。** 如果由助手搭建，请保存它给你的首页链接、启动方法和数据位置。下次按同样的方式启动，沿用原来的数据目录或数据卷，就能接着学。换电脑前，按助手的说明停站并备份。
+
+手动安装时，按你选的方式操作。
+
+- **直接运行时**，在启动网站的终端按 `Ctrl+C` 停止。下次进入项目目录，执行 `uv run --project server --frozen lingualab-server`。课程和进度保存在项目的 `data/` 目录，换电脑前请先停站并备份整个目录。
+- **用 Docker 时**，在项目目录执行 `docker compose stop` 暂停，执行 `docker compose start` 继续。数据保存在 `lingualab_data` 数据卷里。**不要用 `docker compose down -v` 停站，它会删除数据卷。** 换电脑前请做[完整备份](SELF_HOSTING.md#full-backup)。
+
+两种方式的存储位置不同。切换方式时请先迁移数据，单独导出的 JSON 不能还原整个网站。
+
+新站默认只在本机开放，需要登录才能阅读。邀请学习伙伴后，大家共用课程，各自保留学习进度、词库和语法记录。
+
+## 更多帮助
+
+- [让编程助手引导安装](AGENT_SETUP.md) · [部署到服务器或 NAS](SELF_HOSTING.md) · [邀请学习伙伴](SELF_HOSTING.md#8-multi-user--small-circle-invite-workflow)
+- [选择 AI 服务](SELF_HOSTING.md#5-llm-providers) · [排查常见问题](SELF_HOSTING.md#10-troubleshooting--security-notes)
+- [本地开发与测试](CONTRIBUTING.md) · [课程数据格式](SCHEMA.md) · [MIT 许可证](LICENSE)
+
+示例课为原创内容。导入和分享其他材料时，请确认有权使用，并遵守来源平台的条款。
+
+## 手动安装
+
+**Docker 是可选的。** 本机运行和 Docker 运行选一种即可。如果旧版课程存在 `./data` 目录中，改用 Docker 前请先看[迁移说明](SELF_HOSTING.md#migrating-from-a-host-directory)。
+
+### 1. 下载项目
+
+安装 Git，打开终端，执行以下命令。已经下载过项目的用户直接进入项目目录即可。
+
+```sh
 git clone https://github.com/WusLee-yz/lingua-lab.git
 cd lingua-lab
-cp .env.example .env
-chmod 600 .env
 ```
 
-保留 `ADMIN_USERNAME` 和 `ADMIN_PASSWORD` 为空即可使用网页初始化向导（可在 `.env` 设置 `SETUP_TOKEN`，或留空让服务端自动生成一次性令牌）。如需跳过向导，请在首次启动前**同时设置** `ADMIN_USERNAME` 与 `ADMIN_PASSWORD`（至少 8 位）。
+### 2. 选择一种启动方式
 
-> **谁能查看课程？** 新站点默认需要登录才能阅读课程、播放音频。个人使用时，首次启动前请在 `.env` 中设置 `PUBLIC_READ=false`。已有站点请在「工作室 → 站点设置」取消勾选「允许访客阅读」并保存。已保存的站点设置优先于环境变量。
+**方式 A · 直接在本机运行**
 
-### 2. 启动容器
+适用于 macOS、Linux 和 Windows 的 WSL 环境。需要 Node.js 24 或更高版本（含 npm）、Python 3.13 或更高版本和 uv。处理音频时还需要 FFmpeg。
 
-```bash
-docker compose up -d
-```
-
-默认仅监听宿主机本地回环地址（`BIND_HOST=127.0.0.1`，`PORT=8080`）。公网部署推荐保持该绑定，将 `Caddyfile.example` 复制为 `Caddyfile`，在 `.env` 中设置 `SITE_DOMAIN` 与 `COOKIE_SECURE=true`，然后启动自动 HTTPS：
-
-```bash
-docker compose --profile https up -d
-```
-
-域名解析、防火墙与 Nginx 替代方案详见 [Caddy HTTPS 部署指南](SELF_HOSTING.md#3-automatic-https-with-caddy-recommended)。
-
-### 3. 完成初始化
-
-1. 访问 `http://127.0.0.1:8080/login?mode=setup`（或 HTTPS 域名下的 `/login?mode=setup`）。
-2. 先选择**学习语言**与**母语**，确认报头，保持勾选**自动添加示例课程**即可开箱体验。
-3. 输入 `SETUP_TOKEN`（自动生成时可通过 `docker compose exec -T lingualab cat /data/.setup_token` 私密查看）并创建站长账号。
-4. 进入 `/studio → 站点设置` 配置你选择的 AI 提供商与模型，即可在 **导入** 与 **订阅** 中添加个人学习素材。
-
-<details>
-<summary>备份与恢复 Docker 数据卷</summary>
-
-在仓库根目录执行。完整备份会短暂停止应用；请妥善私密保管备份归档与 `.env`。
-
-```bash
-(
-  set -e
-  umask 077
-  mkdir -p "$HOME/lingualab-backups"
-  archive="$HOME/lingualab-backups/$(date +%Y%m%d-%H%M%S).tar.gz"
-  docker compose stop lingualab
-  trap 'docker compose start lingualab' EXIT
-  docker run --rm -v lingualab_data:/data:ro alpine:3 \
-    sh -ec 'test -s /data/app.db && tar -czf - -C /data .' > "$archive"
-  tar -tzf "$archive" >/dev/null
-  echo "$archive"
-)
-```
-
-仅在尚未创建 `lingualab_data` 卷的新环境中恢复（将 `YYYYMMDD-HHMMSS.tar.gz` 替换为实际文件名）：
-
-```bash
-(
-  set -e
-  docker compose create --build --no-recreate lingualab
-  (
-    cd "$HOME/lingualab-backups"
-    docker run --rm -v lingualab_data:/data -v "$PWD":/backup:ro alpine:3 \
-      sh -ec 'test ! -e /data/app.db
-              tar -xzf /backup/YYYYMMDD-HHMMSS.tar.gz -C /data
-              test -s /data/app.db'
-  )
-  docker compose run --rm --no-deps --user root --entrypoint chown lingualab -R lingualab:lingualab /data
-  docker compose up -d
-)
-```
-
-在线数据库快照与旧版迁移步骤详见[备份与恢复指南](SELF_HOSTING.md#9-backup--restore)。
-
-</details>
-
----
-
-## 架构概览
-
-```text
-+-----------------------------------------------------------------------+
-|                   静态前端（Astro + Svelte 5）                        |
-|   Today · Reading · Listening · Vocabulary (FSRS) · Grammar · Archive |
-|                   /login（认证/初始化）· /studio（管理台）             |
-+-----------------------------------+-----------------------------------+
-                                    |  REST API (/api/*)
-                                    v
-+-----------------------------------------------------------------------+
-|                 自托管后端（FastAPI + Uvicorn）                       |
-|  - SQLite WAL（/data/app.db）：用户、会话、邀请码、课程、个人进度、    |
-|    订阅源、异步任务与站点配置                                         |
-|  - 支持 Range 请求的媒体流（/api/media/<id>）                         |
-|  - 后台异步 Worker：yt-dlp、trafilatura、RSS/播客、Whisper ASR、       |
-|    通用 LLM 适配器（OpenAI / Anthropic / Gemini / Codex / Claude CLI） |
-+-----------------------------------------------------------------------+
-```
-
-- **持久化存储** — Docker 命名卷 `lingualab_data` 挂载于 `/data`，集中存放 SQLite、音频、自定义语言配置与可选 YouTube Cookie。
-- **多架构镜像** — 原生支持 `linux/amd64` 与 `linux/arm64`（x86 VPS、ARM 云主机、树莓派、NAS）。
-- **向后兼容** — 运行时通过 `GET /api/config` 自动探测后端，并兼容旧版 Schema v1 / MoEngine 静态部署（详见 [SCHEMA.md](SCHEMA.md)）。
-
----
-
-## 本地开发
-
-```bash
-# 1. 前端（Node.js 24+）
+```sh
 npm ci
-npm run check && npm test
-npm run build        # 构建静态产物到 dist/
-
-# 2. 自托管后端（Python 3.13+ 与 uv）
-cd server
-uv sync
-uv run pytest -v
-HOST=127.0.0.1 PUBLIC_READ=false DATA_DIR=./data STATIC_DIR=../dist PROFILES_DIR=../profiles uv run lingualab-server
+npm run build
+uv run --project server --frozen lingualab-server
 ```
 
-更多本地热更新开发（`npm run dev`）、新增语种与测试命令见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+保持这个终端运行。在另一个终端进入同一个 `lingua-lab` 目录，执行以下命令查看初始化令牌。
 
----
+```sh
+cat data/.setup_token
+```
 
-## 文档导航
+**方式 B · 用 Docker 运行**
 
-| 文档 | 内容说明 |
-| --- | --- |
-| [AGENT_SETUP.md](AGENT_SETUP.md) | 供 AI 编程 Agent 自动交互式搭建 Lingua Lab 的完整操作手册 |
-| [SELF_HOSTING.md](SELF_HOSTING.md) | VPS/NAS 规格、Docker Compose、Caddy/Nginx HTTPS、LLM 与 ASR 配置、YouTube `cookies.txt` 与代理、邀请码多用户与备份恢复 |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | 新增语言配置（`profiles/<code>.json`）、本地开发、测试套件与 PR 规范 |
-| [SCHEMA.md](SCHEMA.md) | Schema v2 多语种数据结构与 Schema v1 向后兼容规范 |
+如果已经装好并启动 Docker，且 Docker Compose 版本为 2.24 或更高，可以跳过方式 A，在项目目录执行以下命令。
 
----
+```sh
+docker compose up -d --build --wait
+docker compose exec -T lingualab cat /data/.setup_token
+```
 
-## 版权与合理使用声明
-
-Lingua Lab 是一款开源、自托管的个人语言学习工具。
-
-- 内置示例课采用原创文本。英语精听配有 19 秒的 AI 合成朗读和逐句时间标记。新增示例的讲解跟随建站时选择的母语，支持中、英、德、日、法、西六种语言，其他母语用英语讲解。已保存的课程保留原有讲解。
-- 本项目不分发、不内置任何受版权保护的第三方视频、播客或文章。在自有实例中导入外部链接、音频或文本时，请自行确保符合适用法律法规及目标平台服务条款。
-
----
-
-## 开源协议
-
-基于 [MIT License](LICENSE) 开源发布。
+网站启动后，请回到[创建自己的账号](#创建自己的账号)。以后打开[首页](http://127.0.0.1:8080/)就能继续学习。
