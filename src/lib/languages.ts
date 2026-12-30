@@ -3,16 +3,16 @@ import en from '../../profiles/en.json';
 import ja from '../../profiles/ja.json';
 import fr from '../../profiles/fr.json';
 import es from '../../profiles/es.json';
-import { resolveUiLocaleFromLang, setUiLocale, subscribeUiLocale, t, uiHtmlLang } from './i18n';
+import { resolveUiLocaleFromLang, followNativeLocale, subscribeUiLocale, t, uiHtmlLang } from './i18n';
 import type { BackendMode, LanguageProfile, LessonType, SiteConfig, UiLocale } from './types';
 
 // Expose the existing locale subscription to Svelte's auto-subscribing store syntax.
 export const uiLocaleStore = { subscribe: subscribeUiLocale };
 
-/** An explicit native-language selection also sets the learner's local preference. */
+/** Follow the native language only when the learner has no interface override. */
 export function syncUiLocaleToNativeLang(nativeLang: string) {
   const language = resolveUiLocaleFromLang(nativeLang);
-  if (language) setUiLocale(language);
+  if (language) followNativeLocale(language);
 }
 
 // JSON imports widen string literals such as "ltr" to string.

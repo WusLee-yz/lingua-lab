@@ -182,7 +182,7 @@ describe('shared controls', () => {
     for (const [, href, attrs] of links) {
       expect(attrs).toContain('min-h-[calc(var(--mobile-tabbar-h)+var(--safe-bottom))]');
       expect(attrs).toContain('pb-[env(safe-area-inset-bottom,0px)]');
-      expect(attrs).toContain('border-r border-[var(--ink-primary)] last:border-r-0');
+      expect(attrs).not.toContain('border-r ');
       expect(attrs.includes('aria-current="page"')).toBe(href === '/vocabulary');
       expect(attrs.includes('bg-[var(--ink-primary)] text-[var(--bg-paper)]')).toBe(href === '/vocabulary');
     }
@@ -818,7 +818,7 @@ describe('target-language publication controls', () => {
     for (const label of ['日本語ラボ', '第001号', '日本語精読・精聴ジャーナル', '初始设置', '创建站长账号', '東京の朝', '京都の夜',
       '精读', '精听', '词库复习', '语法聚焦', '学习记录 · 14天', '最近课程']) expect(html).toContain(label);
     expect(html).not.toContain('Stale subtitle');
-    expect(html).toMatch(/folio-date[^>]*lang="ja"[^>]*>2026年/);
+    expect(html).toMatch(/folio-date[^>]*lang="zh-CN"[^>]*>2026年/);
     expect(html.indexOf('setup-strip')).toBeGreaterThan(html.indexOf('class="double'));
     expect(html.indexOf('東京の朝')).toBeGreaterThan(html.indexOf('setup-strip'));
     expect(html).not.toContain('notice-card');
@@ -865,7 +865,7 @@ describe('target-language publication controls', () => {
     const config = { ...selfHostConfig, defaultTargetLang: 'ar', profiles };
     const today = setupFrontPage(true, true, config);
     expect(today).toMatch(/ear-left[^>]*font-target-rtl[^>]*dir="rtl"/);
-    expect(today).toMatch(/folio-date[^>]*font-target-rtl[^>]*dir="rtl"/);
+    expect(today).toMatch(/folio-date[^>]*lang="zh-CN"/);
     expect(today).toMatch(/<nav[^>]*lang="zh-CN"[^>]*font-ui-serif/);
     const topNav = render('TopNav', { active: 'today', siteConfig: config, auth: ownerAuth, sync });
     const store = ui.getLabStore();
@@ -890,11 +890,11 @@ describe('target-language publication controls', () => {
     }
   });
 
-  it('switches the Today nameplate, left ear and date without changing navigation', () => {
+  it('switches publication branding but keeps dates and navigation in the UI language', () => {
     const config = { ...selfHostConfig, siteTitle: 'Deutsch Lab' };
     const de = setupFrontPage(true, true, config);
     const ja = setupFrontPage(true, true, config, 'ja');
-    for (const label of ['aria-label="Deutsch Lab"', 'SPRACHJOURNAL', 'Ausgabe 001', 'DI, 01. DEZ 2026']) {
+    for (const label of ['aria-label="Deutsch Lab"', 'SPRACHJOURNAL', 'Ausgabe 001', '2026年']) {
       expect(de).toContain(label);
     }
     for (const label of ['aria-label="日本語ラボ"', '日本語精読・精聴ジャーナル', '第001号', '2026年']) {

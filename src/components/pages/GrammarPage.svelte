@@ -11,12 +11,12 @@
   import TopNav from '../shared/TopNav.svelte';
   import { computeProofDiff, type ProofDiffResult } from '../../lib/diff';
   import { formatPair, segmentTextWithHighlight } from '../../lib/format';
-  import { buildDrillCorpus } from '../../lib/grammar-drills';
+  import { buildDrillCorpus, clozeIndex } from '../../lib/grammar-drills';
   import { t, type TranslationKey } from '../../lib/i18n';
   import { getGrammarCategoryLabel, getGrammarCategoryMap, getLanguageProfile, getPublication, uiLocaleStore } from '../../lib/languages';
   import { buildLoginUrl } from '../../lib/moe-client';
   import {
-    buildLessonUrl, createListViewGuard, loadListViewState, saveListViewState, viewIdentityKey,
+    buildLessonUrl, createListViewGuard, listLanguage, loadListViewState, saveListViewState, viewIdentityKey,
   } from '../../lib/navigation';
   import { getTargetLang } from '../../lib/schema-compat';
   import { canFireSingleKey, insertCharAtCursor, isAltHCombo, isProtectedUmlautCombo } from '../../lib/shortcuts';
@@ -45,6 +45,9 @@
   const searchId = $props.id();
   const options = ['unmastered', 'watch', 'mastered'] as const;
   const uiLocale = $derived($uiLocaleStore);
+  const shortLabels = $derived(uiLocale === 'de' && isSelfHost
+    ? { unmastered: 'Offen', watch: 'Üben', mastered: 'Gelernt' }
+    : labels);
   let category = $state('all');
   let mastery = $state('all');
   let query = $state('');
@@ -68,9 +71,11 @@
       ...allRules.map((item) => getTargetLang(item)),
     ]),
   ]);
-  const activeLang = $derived(
-    $store.activeLang && availableLangs.includes($store.activeLang) ? $store.activeLang : null,
-  );
+  let languageChosen = $state(false);
+  const activeLang = $derived(listLanguage(
+    $store.activeLang, availableLangs,
+    !languageChosen && selectedId ? allRules.find(item => item.id === selectedId) : undefined,
+  ));
   const { chrome, pageTitle, chromeLang, isCjkUi, isSelfHost } = $derived(getPublication($store.siteConfig, activeLang, uiLocale));
 
   const labels = $derived({
@@ -330,7 +335,7 @@
       const target = occ.clozeTarget?.trim();
       if (!target) continue;
       const sentence = occ.sentence ?? occ.sentenceDe;
-      const index = sentence.toLowerCase().indexOf(target.toLowerCase());
+      const index = clozeIndex(sentence, target, occ.highlightSpan, selectedProfile.wordSegmentation);
       items.push({
         before: index < 0 ? '' : sentence.slice(0, index),
         target: index < 0 ? sentence.trim() || target : sentence.slice(index, index + target.length),
@@ -553,7 +558,7 @@
 
 {#snippet languagePill(itemLang: string)}
   {#if availableLangs.length > 1 && !activeLang}
-    <span class="font-mono-tab text-[10px] px-1 border border-[var(--rule-soft)] text-[var(--ink-secondary)] shrink-0">{langShort(itemLang)}</span>
+    <span class="font-mono-tab text-[10px] min-w-[2ch] text-[var(--ink-secondary)] shrink-0">{langShort(itemLang)}</span>
   {/if}
 {/snippet}
 
@@ -586,7 +591,7 @@
       siteConfig={$store.siteConfig}
       {availableLangs}
       {activeLang}
-      onSelectLang={(lang) => store.setActiveLang(lang)}
+      onSelectLang={(lang) => { languageChosen = true; store.setActiveLang(lang); }}
       onLogout={() => void store.logout()}
       onRetrySync={() => store.retrySync()}
     />
@@ -690,7 +695,7 @@
           <select class="row-start-1 col-start-2 h-[44px] pl-3 pr-8 text-[16px] border-l border-[var(--ink-primary)]" aria-label={label('grammar.mastery', '掌握状态筛选')} bind:value={mastery}>
             <option value="all">{label('common.all', '全部状态')}</option>
             {#each options as value}
-              <option {value}>{labels[value]}</option>
+              <option {value}>{shortLabels[value]}</option>
             {/each}
           </select>
         {:else}
@@ -702,7 +707,7 @@
         {/if}
         <label for={searchId} class="row-start-1 flex items-center h-[44px] px-4 gap-2 min-w-0 md:ml-auto md:h-[27px] md:px-2 md:w-[24%]">
           <input id={searchId} bind:this={search} bind:value={query} class="min-w-0 flex-1 max-md:text-[16px]"
-            aria-label={label('grammar.search', '搜索语法')} placeholder={label('grammar.search', '搜索语法、结构或释义')} />
+            aria-label={label('grammar.search', '搜索语法')} placeholder={mobile.current && isSelfHost ? t('common.search', uiLocale) : label('grammar.search', '搜索语法、结构或释义')} />
           <span class="font-mono-tab text-[11px] hidden md:inline" aria-hidden="true">/</span>
         </label>
       </div>
@@ -727,7 +732,11 @@
                 </span>
                 <span class="shrink-0 text-right">
                   <span class="block font-mono-tab text-[12px]">×{item.occurrences.length}</span>
-                  <span class="block mt-1 text-[11px]">{labels[getMastery(item.id)]}</span>
+                  {#if getMastery(item.id) !== 'unmastered'}
+                    <span class="block mt-1 text-[11px]">{shortLabels[getMastery(item.id)]}</span>
+                  {:else}
+                    <span class="sr-only">{labels.unmastered}</span>
+                  {/if}
                 </span>
               {:else}
                 <span class="flex items-baseline justify-between gap-3">
@@ -907,6 +916,8 @@
   @media (width < 48rem) {
     .grammar [lang="de"] { hyphens: auto; overflow-wrap: break-word; }
     .toolbar label { border: 0; }
+    .toolbar select { max-width: 38vw; min-width: 0; }
+    .rule { overflow-wrap: anywhere; }
     .categories {
       grid-column: 1 / -1;
       overflow-x: auto;

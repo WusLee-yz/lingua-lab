@@ -28,7 +28,7 @@ Choose one path. The examples use Japanese (`ja`), Chinese explanations (`zh-CN`
 
 ### Path A — Local host (Mac, Linux or WSL)
 
-Use Node.js 24+, npm, Python 3.13+ and uv. Install FFmpeg for audio work. Run from the repository root in a private terminal. Filter the server's one-time token out of captured output.
+Use Node.js 24+, npm, Python 3.13+ and uv. Install FFmpeg for audio work. Run from the repository root in a private terminal. Read the one-time token from the private data directory.
 
 ```bash
 npm ci && npm run build
@@ -38,7 +38,7 @@ HOST=127.0.0.1 PORT=8080 PUBLIC_READ=false \
 DATA_DIR=./.local-ja-data STATIC_DIR=./dist PROFILES_DIR=./profiles \
 SITE_TITLE="日本語ラボ" DEFAULT_TARGET_LANG=ja DEFAULT_NATIVE_LANG=zh-CN \
 DEFAULT_LEVEL=N3-N2 LLM_PROVIDER="<openai|anthropic|gemini|codex|claude>" LLM_MODEL='' \
-  server/.venv/bin/lingualab-server 2> >(grep -v 'first-owner setup token:' >&2)
+  server/.venv/bin/lingualab-server
 ```
 
 Use `DATA_DIR=./.local-<lang>-data` per language and a free port per running instance. Keep the process running. Choose the engine before starting.
@@ -82,12 +82,12 @@ In a second Bash terminal, use the actual base URL, including the HTTPS domain f
 ```bash
 BASE=http://127.0.0.1:8080
 curl -fsS --retry 30 --retry-delay 2 --retry-connrefused "$BASE/api/health" | jq -e '.ok == true'
-curl -fsS "$BASE/api/config" | jq '{needsSetup,siteTitle,defaultTargetLang,defaultNativeLang,defaultLevel}'
+curl -fsS "$BASE/api/config" | jq '{needsSetup,siteTitle,publicRead,allowRegistration,defaultTargetLang,defaultNativeLang,defaultLevel}'
 ```
 
 ## Step 3 — Initialize the owner and seed starter lessons
 
-**Browser path.** When `needsSetup` is true, guide the user to `/login?mode=setup`. Use the configured `SETUP_TOKEN` or the generated token from `<DATA_DIR>/.setup_token` or the private output of `docker compose logs lingualab`. Otherwise sign in at `/login`. Use **Studio → Settings** for profiles and defaults, then **Jobs & Lessons → Starter Examples** for seeding.
+**Browser path.** When `needsSetup` is true, guide the user to `/login?mode=setup`. Use the configured `SETUP_TOKEN` or the generated token from `<DATA_DIR>/.setup_token` or the private output of `docker compose exec -T lingualab cat /data/.setup_token`. Otherwise sign in at `/login`. Use **Studio → Settings** for profiles and defaults, then **Jobs & Lessons → Starter Examples** for seeding.
 
 **API path.** Use a private interactive Bash session. Keep the same shell for Steps 3–5. Every write needs `X-LinguaLab-Request: 1`. Setup and login set the `lingualab_session` cookie. Store it only in a temporary file outside the repository.
 
@@ -113,7 +113,7 @@ TOKEN=$(<./.local-ja-data/.setup_token)
 
 ```bash
 # Path B
-TOKEN=$(docker compose logs --no-color lingualab | sed -n 's/.*LinguaLab first-owner setup token: //p' | tail -n 1)
+TOKEN=$(docker compose exec -T lingualab cat /data/.setup_token)
 ```
 
 Have the user enter credentials privately. The setup request inherits site and language defaults from Step 2. On success, check for `user.role == "owner"` before proceeding.
@@ -131,6 +131,14 @@ else
 fi
 unset PASS TOKEN
 ```
+
+Before importing personal material, check the effective access settings. Saved values take precedence over environment defaults. If an existing site allows guests or open registration, make sure that audience is intended before adding personal content. Keep existing access choices unless the owner requests a change.
+
+```bash
+api GET /api/studio/settings | jq '.settings | {publicRead,allowRegistration}'
+```
+
+If setup returns a seedWarning, the owner account is active. Retry adding the missing lessons from Studio → Jobs.
 
 ### Custom language only
 
@@ -152,7 +160,7 @@ JSON
 
 ### Set the requested level and seed
 
-Owner setup uses the profile's default level. If the target or level differs from the user's choice, update both after profile creation. Replace `ja` and `N3-N2` below (for example, `it` and `B1`). On HTTP 409, refresh settings and check the changes before retrying.
+Owner setup keeps a valid configured level, falling back to the profile default. If the target or level differs from the user's choice, update both after profile creation. Replace `ja` and `N3-N2` below (for example, `it` and `B1`). On HTTP 409, refresh settings and check the changes before retrying.
 
 ```bash
 api GET /api/studio/settings |
@@ -190,7 +198,7 @@ Other source kinds are `youtube_channel` and `podcast_rss`. For each HTTP 202 im
 
 ```bash
 curl -fsS "$BASE/api/health" | jq -e '.ok and .db == "ok" and .worker == "ok"'
-curl -fsS "$BASE/api/config" | jq '{mode,needsSetup,siteTitle,defaultTargetLang,defaultNativeLang,defaultLevel,hasLlmConfigured}'
+curl -fsS "$BASE/api/config" | jq '{mode,needsSetup,siteTitle,publicRead,allowRegistration,defaultTargetLang,defaultNativeLang,defaultLevel,hasLlmConfigured}'
 ```
 
 Confirm `mode: "selfhost"`, `needsSetup: false` and the requested defaults. For API setup, run `api POST /api/auth/logout` and remove the temporary cookie jar with `rm -f "$JAR"`. Remove bootstrap secrets from `.env` after setup and reapply Compose with the same profile.

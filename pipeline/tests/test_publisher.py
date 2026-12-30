@@ -42,10 +42,10 @@ class PublishingTests(unittest.TestCase):
         run = Mock(return_value=SimpleNamespace(returncode=0, stdout=b"{}"))
         kv = MoeKV(runner=run)
         kv.set(INDEX, b'{"a":1}')
-        self.assertEqual(run.call_args.args[0], ["moe", "kv", "set", "--app", "deutschlab", INDEX, "-"])
+        self.assertEqual(run.call_args.args[0], ["moe", "kv", "set", "--app", "lingualab", INDEX, "-"])
         self.assertEqual(run.call_args.kwargs["input"], b'{"a":1}')
         kv.get(GRAMMAR)
-        self.assertEqual(run.call_args.args[0], ["moe", "kv", "get", "--app", "deutschlab", GRAMMAR])
+        self.assertEqual(run.call_args.args[0], ["moe", "kv", "get", "--app", "lingualab", GRAMMAR])
         for key in ("state/progress", "state/grammar", "state/vocab", "content/lesson/../index",
                     "content/lesson/EP-01/abc", "content/other"):
             with self.assertRaises(ValueError):

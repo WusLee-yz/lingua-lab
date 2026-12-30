@@ -317,7 +317,7 @@
     targetLang;
     diacriticHintOn = supportsDiacriticHints;
   });
-  const diffOptions = $derived({
+  const gradingOptions = $derived({
     lang: targetLang,
     wordSegmentation: profile.wordSegmentation,
     caseSensitive: profile.caseSensitiveDictation,
@@ -400,8 +400,23 @@
   let draftOwner: string | undefined;
   let drafts = $state<Record<number, string>>({});
   const attempt = $derived(drafts[index] === undefined ? progress?.dictationResults?.[index] : undefined);
-  const diff = $derived(mode === 'DICTATE' && seg && attempt
-    ? computeProofDiff(segText(seg), attempt.lastInput, diffOptions) : null);
+  const diff = $derived.by(() => {
+    if (mode !== 'DICTATE' || !seg || !attempt) return null;
+    // The toolbar controls the next submission, not the score already in the matrix.
+    const diffOptions = {
+      ...gradingOptions,
+      diacriticHint: attempt.diacriticHint ?? (isSelfHost && supportsDiacriticHints),
+    };
+    const result = computeProofDiff(segText(seg), attempt.lastInput, diffOptions);
+    // Legacy attempts did not record the switch. Recover strict grading only
+    // when it accounts for the stored errors, without mutating the record.
+    if (attempt.diacriticHint === undefined && result.accentCount && !attempt.passed
+      && result.wrongCount + result.missingCount + result.extraCount !== attempt.errorCount) {
+      const strict = computeProofDiff(segText(seg), attempt.lastInput, { ...diffOptions, diacriticHint: false });
+      if (strict.wrongCount + strict.missingCount + strict.extraCount === attempt.errorCount) return strict;
+    }
+    return result;
+  });
 
   const blind = $derived(mode === 'LISTEN' && listenMode === 'blind');
   const analysisMasked = $derived(blind || (mode === 'DICTATE' && !attempt));
@@ -551,7 +566,7 @@
     if (!$store.auth.checked || draftOwner !== identityKey || !seg || !lesson || attempt) return;
     const lastInput = drafts[index] ?? '';
     const sentence = segText(seg);
-    const result = computeProofDiff(sentence, lastInput, diffOptions);
+    const result = computeProofDiff(sentence, lastInput, gradingOptions);
     const updatedAt = new Date().toISOString();
     const lessonId = lesson.id;
     const { grammarNotes } = seg;
@@ -559,6 +574,7 @@
       complete: result.passed,
       attempt: {
         lastInput, passed: result.passed, updatedAt,
+        ...(isSelfHost && supportsDiacriticHints && { diacriticHint: gradingOptions.diacriticHint }),
         errorCount: result.wrongCount + result.missingCount + result.extraCount,
       },
     });
@@ -1415,7 +1431,11 @@
       {pair}
     </button>
     <button disabled={index === total} aria-label={label('listening.next', '下一句')} onclick={() => selectSegment(index + 1, true)}>→</button>
-    <button class="mobile-loop" aria-label={isSelfHost ? t('listening.loop', uiLocale) : undefined} aria-pressed={loopOn} onclick={() => loopOn = !loopOn}><span>{isSelfHost ? '↻' : 'LOOP'}</span></button>
+    <button class="mobile-loop" aria-label={label('listening.loop', '单句循环')} aria-pressed={loopOn} onclick={() => loopOn = !loopOn}>
+      <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 12V9a4 4 0 0 1 4-4h13m-3-3 3 3-3 3M21 12v3a4 4 0 0 1-4 4H4m3 3-3-3 3-3M10.5 10.5l2-1.5v6"/>
+      </svg>
+    </button>
     <button aria-label={label('listening.speed', '切换播放速度')} onclick={cycleRate}>{rate === 1 ? '1.0' : rate}x</button>
   </div>
 {/snippet}
@@ -1443,6 +1463,9 @@
         <a class="text-link" lang={chromeLang} class:font-zh-ui={isCjkUi} href={breadcrumb.href}>{breadcrumb.label}</a>
         {#if lesson && seg}
           <span class="episode muted">/ {lesson.id.replace(/^EP-/, 'EP.')}</span>
+          {#if isAudioOnly && !unavailable}
+            <span class="clip-time" title={audioLabel}>{profile.code.toUpperCase()} · {formatTimecode(seg.startSec)}–{formatTimecode(seg.endSec)}</span>
+          {/if}
           {#if readingAid}
             <div class="folio-tools">{@render readingTools()}</div>
           {/if}
@@ -1512,8 +1535,8 @@
               {rate === 1 ? '1.0' : rate}x
             </button>
           </div>
-          <span class="console-meta truncate" title={`${lesson.id} · ${formatDotDate(lesson.date)} · ${lesson.sourceName}`}>
-            {lesson.id} · {formatDotDate(lesson.date)} · {lesson.sourceName.toUpperCase()}
+          <span class="console-meta truncate" title={`${lesson.id} · ${formatDotDate(lesson.date, isSelfHost ? uiLocale : undefined)} · ${lesson.sourceName}`}>
+            {lesson.id} · {formatDotDate(lesson.date, isSelfHost ? uiLocale : undefined)} · {lesson.sourceName.toUpperCase()}
           </span>
           <div class="audio-progress" style:width={`${fraction * 100}%`}></div>
         </div>
@@ -1581,27 +1604,24 @@
         {/if}
 
         {#if mobile}
-          <div class="video-strip font-mono-tab">
-            {#if isAudioOnly}
-              {#if unavailable}
+          {#if !isAudioOnly || unavailable}
+            <div class="video-strip font-mono-tab">
+              {#if isAudioOnly}
                 <span role="status">{label('listening.playbackError', 'AUDIO UNAVAILABLE')}</span>
                 <button onclick={() => unavailable = false}>↻ {label('common.retry', '重试')}</button>
+              {:else if unavailable}
+                <span role="status">{label('listening.playbackError', 'VIDEO UNAVAILABLE')}</span>
+                <button onclick={() => unavailable = false}>↻ {label('common.retry', '重试')}</button>
+                <a href={segmentUrl} target="_blank" rel="noopener noreferrer">↗ YT</a>
               {:else}
-                <span>{audioLabel} · {formatTimecode(seg.startSec)}–{formatTimecode(seg.endSec)}</span>
-                <span class="muted">{profile.code.toUpperCase()}</span>
+                <span>{isSelfHost ? (mobileVideoExpanded ? 'YouTube' : guidance.blind) : mobileVideoExpanded ? 'VIDEO' : 'AUDIO ONLY'} · {formatTimecode(seg.startSec)}–{formatTimecode(seg.endSec)}</span>
+                <button class="font-zh-ui" aria-controls="lesson-video" aria-expanded={mobileVideoExpanded}
+                  onclick={() => mobileVideoExpanded = !mobileVideoExpanded}>
+                  {isSelfHost ? 'YouTube ' + (mobileVideoExpanded ? '▴' : '▾') : mobileVideoExpanded ? '收起画面 ▴' : '展开画面 ▾'}
+                </button>
               {/if}
-            {:else if unavailable}
-              <span role="status">{label('listening.playbackError', 'VIDEO UNAVAILABLE')}</span>
-              <button onclick={() => unavailable = false}>↻ {label('common.retry', '重试')}</button>
-              <a href={segmentUrl} target="_blank" rel="noopener noreferrer">↗ YT</a>
-            {:else}
-              <span>{isSelfHost ? (mobileVideoExpanded ? 'YouTube' : guidance.blind) : mobileVideoExpanded ? 'VIDEO' : 'AUDIO ONLY'} · {formatTimecode(seg.startSec)}–{formatTimecode(seg.endSec)}</span>
-              <button class="font-zh-ui" aria-controls="lesson-video" aria-expanded={mobileVideoExpanded}
-                onclick={() => mobileVideoExpanded = !mobileVideoExpanded}>
-                {isSelfHost ? 'YouTube ' + (mobileVideoExpanded ? '▴' : '▾') : mobileVideoExpanded ? '收起画面 ▴' : '展开画面 ▾'}
-              </button>
-            {/if}
-          </div>
+            </div>
+          {/if}
           {#if mode === 'SHADOW'}
             {@render flatSpeedBar()}
           {/if}
@@ -1763,7 +1783,7 @@
               {pair.replace('/', '/')} {mobileMatrixOpen ? '▴' : '▾'}
             </button>
           {:else if mobile}
-            <span class="font-mono-tab">{pair.replace('/', ' / ')}{isSelfHost ? '' : ' SEGS'}</span>
+            {#if !mobile}<span class="font-mono-tab">{pair.replace('/', ' / ')}{isSelfHost ? '' : ' SEGS'}</span>{/if}
           {:else}
             <span class="font-mono-tab muted text-[11px]">{lesson.topic.toUpperCase()}</span>
           {/if}
@@ -2603,7 +2623,6 @@
   /* Right toolbar + LISTEN transcript */
   .toolbar { justify-content: space-between; padding-inline: var(--inset); gap: 10px; }
   .submodes button { padding: 3px 13px; }
-  .submodes button + button { border-left: var(--fine); }
   .transcript { list-style: none; margin: 0; padding: 0; }
   .transcript li {
     display: grid;
@@ -2841,7 +2860,7 @@
   /* ==================== Mobile Responsive (< 768px) ==================== */
   @media (width < 768px) {
     .listening {
-      --inset: 16px;
+      --inset: 1rem;
       --text-listening: 16.5px;
       --leading-listening: 1.6;
       height: 100dvh;
@@ -2860,37 +2879,35 @@
       grid-template-columns: 1fr 1fr minmax(88px, 2fr) 1fr minmax(54px, 1.3fr) minmax(46px, 1.15fr);
     }
     .mobile-transport button { height: 100%; min-width: 38px; }
-    .mobile-transport button + button { border-left: 1px solid #2A2A2A; }
     .mobile-transport button:disabled { color: var(--sync-idle); }
     .mobile-transport button:nth-child(-n+2), .mobile-transport button:nth-child(4) { font-size: 19px; }
     .play { width: auto; justify-content: center; gap: 6px; }
     .play:not(:disabled):hover { text-decoration: none; }
-    .mobile-loop span { border: 1px solid var(--ink-secondary); padding: 3px 5px; font-size: 11px; }
-    .mobile-loop[aria-pressed="true"] span { border-color: transparent; }
+    .mobile-loop { display: grid; place-items: center; }
 
     .breadcrumb {
       height: 38px;
       background: var(--bg-paper);
-      padding-inline: 12px;
+      padding-inline: var(--inset);
       justify-content: space-between;
     }
     .breadcrumb > a.text-link { max-width: none; min-width: 0; line-height: 37px; margin-right: 8px; }
     .episode { margin-right: auto; }
+    .clip-time { font-size: 11px; white-space: nowrap; }
     .selfhost .episode { flex: 1; overflow: hidden; text-overflow: ellipsis; }
     .selfhost .breadcrumb > a.text-link { flex-shrink: 0; max-width: 32%; }
     .mobile-modes {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      height: 36px;
+      min-height: 42px;
       font-size: 12px;
       font-weight: 500;
       letter-spacing: 0.04em;
       background: var(--bg-inset);
       border-bottom: var(--rule);
     }
-    .selfhost .mobile-modes button { font-size: clamp(10px, 2.6vw, 12px); overflow-wrap: anywhere; }
-    .mobile-modes button + button { border-left: var(--rule); }
-    .mobile-modes button:last-child[aria-pressed="false"] { opacity: 0.68; }
+    .selfhost .mobile-modes { grid-template-columns: auto auto auto auto; }
+    .selfhost .mobile-modes button { font-size: clamp(11px, 2.8vw, 12px); letter-spacing: 0; padding-inline: 3px; overflow-wrap: anywhere; }
     .mobile-modes button[aria-pressed="true"] { background: var(--ink-primary); color: var(--bg-paper); }
 
     /* Clip the same inline frame to a sliver so collapsing never interrupts audio. */
@@ -2906,7 +2923,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding-inline: 12px;
+      padding-inline: var(--inset);
       background: var(--bg-inset);
       border-bottom: var(--rule);
       font-size: 11px;
@@ -2921,7 +2938,7 @@
     }
     .shadow-speeds { height: 40px; }
     .selfhost .aid-toggle { min-height: 32px; }
-    .toolbar { height: 34px; padding-inline: 12px; font-size: 11px; gap: 6px; background: var(--bg-paper); }
+    .toolbar { height: 40px; padding-inline: var(--inset); font-size: 11px; gap: 6px; background: var(--bg-paper); }
     .submodes { height: 100%; }
     .submodes button { height: 100%; min-width: 44px; padding: 0 9px; }
     .mobile-jump-btn {

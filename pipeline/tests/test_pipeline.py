@@ -401,5 +401,5 @@ class CLITests(LocalTest):
             config = Config()
             self.assertEqual(config.state_db, self.db)
             self.assertEqual(config.twitterapi_key_file, self.root / "twitterapi_key")
-            self.assertEqual(config.channel_id, "UCkDNRaTUFuWBRDr7lDETSkw")
-            self.assertEqual(config.app, "deutschlab")
+            self.assertEqual(config.channel_id, os.getenv("DVL_CHANNEL_ID", ""))
+            self.assertEqual(config.app, "lingualab")

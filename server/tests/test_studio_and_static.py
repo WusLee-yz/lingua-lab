@@ -202,7 +202,7 @@ def test_studio_settings_masking_and_cookies(owner_client: TestClient):
     assert s2["asrApiKeyMasked"] == "gsk...9876"
 
     # Cookies upload (0o600 permissions) and delete
-    up = owner_client.post("/api/studio/cookies", json={"content": "# Netscape HTTP Cookie File\n"})
+    up = owner_client.post("/api/studio/cookies", json={"content": "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\ttest\tvalue\n"})
     assert up.status_code == 200
     assert up.json() == {"ok": True, "hasCookies": True}
     cookies_path = owner_client.app.state.db.cookies
@@ -464,3 +464,31 @@ def test_static_astro_dist_route_resolution(tmp_path: Path, app_factory):
         missing = tc.get("/nonexistent-page")
         assert missing.status_code == 404
         assert missing.headers.get("cache-control") == "no-cache"
+
+
+def test_cookie_scope_preserves_existing_jar(owner_client):
+    url = "/api/studio/cookies"
+    row = ".youtube.com\tTRUE\t/\tTRUE\t0\tsample\tdemo\n"
+    good = "# Netscape HTTP Cookie File\n#HttpOnly_" + row
+    assert owner_client.post(url, json={"content": good}).is_success
+    for bad in ("malformed", "# Netscape HTTP Cookie File\n", good + row.replace(".youtube.com", ".notyoutube.com"),
+                good + "#HttpOnly_" + row.replace(".youtube.com", ".youtube.com.example")):
+        response = owner_client.post(url, json={"content": bad})
+        assert response.status_code == 422
+        assert "demo" not in response.text
+        assert owner_client.app.state.db.cookies.read_text() == good
+
+
+def test_respect_configured_level_and_title(monkeypatch, app_factory):
+    monkeypatch.setenv("DEFAULT_TARGET_LANG", "en")
+    monkeypatch.setenv("DEFAULT_LEVEL", "A1")
+    monkeypatch.setenv("SITE_TITLE", "My local journal")
+    app = app_factory()
+    with TestClient(app, headers={"X-LinguaLab-Request": "1"}) as client:
+        response = client.post("/api/auth/setup", json={
+            "username": "demo", "password": "test-only",
+            "setupToken": app.state.db.setup_token.read_text(),
+        })
+        assert response.status_code == 201
+        cfg = client.get("/api/config").json()
+        assert cfg["defaultLevel"] == "A1" and cfg["siteTitle"] == "My local journal"

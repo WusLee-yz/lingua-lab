@@ -263,6 +263,13 @@ export function mergeProgressState(remote: ProgressState, local: ProgressState):
     const base = newerTimestamp(localEntry.updatedAt, remoteEntry.updatedAt) ? localEntry : remoteEntry;
     const other = base === localEntry ? remoteEntry : localEntry;
 
+    // Reading has an explicit "mark unread" action. Its latest state wins,
+    // including an omitted completedAt when a user undoes completion.
+    if (base.type === 'reading') {
+      lessons[id] = base;
+      continue;
+    }
+
     // Completed segments accumulate. Bookmarks use the latest list to preserve removals.
     const completedSegments = Array.from(
       new Set([...(remoteEntry.completedSegments ?? []), ...(localEntry.completedSegments ?? [])]),

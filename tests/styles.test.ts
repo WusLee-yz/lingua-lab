@@ -149,7 +149,7 @@ describe('broadsheet and lesson titles', () => {
   it('wraps CJK ears, leads, dispatches and lesson titles by phrase', () => {
     expect(declarations('.ear.font-target-cjk', today)['word-break']).toBe('auto-phrase');
     expect(declarations('.leads h2.font-target-cjk', today)['word-break']).toBe('auto-phrase');
-    expect(declarations('.news li a.font-target-cjk', today)['word-break']).toBe('auto-phrase');
+    expect(declarations('.news li span.font-target-cjk', today)['word-break']).toBe('auto-phrase');
     expect(declarations('h1.font-target-cjk', pageStyles('Reading'))['word-break']).toBe('auto-phrase');
     expect(declarations('.audio-deck-title.font-target-cjk', pageStyles('Listening'))['word-break']).toBe('auto-phrase');
   });
@@ -265,7 +265,7 @@ describe('home screen installation', () => {
       'theme-color': '#F4F1EA',
       'apple-mobile-web-app-capable': 'yes',
       'apple-mobile-web-app-status-bar-style': 'default',
-      'apple-mobile-web-app-title': 'Deutsch Lab',
+      'apple-mobile-web-app-title': 'Lingua Lab',
     })) {
       expect(layout).toContain(`name="${name}" content="${content}"`);
     }
@@ -275,7 +275,7 @@ describe('home screen installation', () => {
 
     const manifest = JSON.parse(readFileSync(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'));
     expect(manifest).toMatchObject({
-      name: 'Deutsch Lab', short_name: 'Deutsch Lab', start_url: '/', display: 'standalone',
+      name: 'Lingua Lab', short_name: 'Lingua Lab', start_url: '/', display: 'standalone',
       background_color: '#F4F1EA', theme_color: '#F4F1EA',
       icons: expect.arrayContaining([
         { src: '/icons/icon.svg', sizes: 'any', type: 'image/svg+xml' },

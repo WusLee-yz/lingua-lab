@@ -372,6 +372,7 @@ export interface GrammarRulesStore {
 
 export interface SegmentDictationRecord {
   lastInput: string;
+  diacriticHint?: boolean; // Accent grading mode at submission, absent on older attempts.
   passed: boolean;
   errorCount: number;
   updatedAt: string;

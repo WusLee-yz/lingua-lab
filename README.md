@@ -115,6 +115,8 @@ chmod 600 .env
 
 Leave `ADMIN_USERNAME` and `ADMIN_PASSWORD` blank to use the browser setup wizard (set `SETUP_TOKEN` to a random secret, or leave it blank for an auto-generated one-time token). To skip the wizard, set **both** `ADMIN_USERNAME` and `ADMIN_PASSWORD` (8+ characters) before first boot.
 
+> **Check who can read your lessons.** New sites require sign-in to read shared lessons and play audio. For personal use, set `PUBLIC_READ=false` in `.env` before starting. On an existing site, turn off **Studio → Site settings → Allow public access** and save. Saved settings override environment defaults.
+
 ### 2. Start the container
 
 ```bash
@@ -133,7 +135,7 @@ See the [Caddy HTTPS guide](SELF_HOSTING.md#3-automatic-https-with-caddy-recomme
 
 1. Open `http://127.0.0.1:8080/login?mode=setup` (or `/login?mode=setup` on your HTTPS domain).
 2. Choose your **target language** and **native language** first, review the masthead, and keep **Add example lessons automatically** checked for instant starter lessons.
-3. Enter your `SETUP_TOKEN` (if auto-generated, inspect `docker compose logs lingualab` privately) and create your owner account.
+3. Enter your `SETUP_TOKEN` (if auto-generated, inspect `docker compose exec -T lingualab cat /data/.setup_token` privately) and create your owner account.
 4. Open `/studio → Settings` to pick your AI provider & model, then import your own videos, articles, podcasts, or texts under **Import** and **Subscriptions**.
 
 <details>
@@ -218,7 +220,7 @@ npm run build        # compiles static site to dist/
 cd server
 uv sync
 uv run pytest -v
-DATA_DIR=./data STATIC_DIR=../dist PROFILES_DIR=../profiles uv run lingualab-server
+HOST=127.0.0.1 PUBLIC_READ=false DATA_DIR=./data STATIC_DIR=../dist PROFILES_DIR=../profiles uv run lingualab-server
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for live frontend dev (`npm run dev`), adding language profiles, and full test commands.

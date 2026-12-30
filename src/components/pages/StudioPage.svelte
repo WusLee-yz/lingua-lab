@@ -280,7 +280,8 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
   import TopNav from '../shared/TopNav.svelte';
-  import { getUiLocale, subscribeUiLocale, t } from '../../lib/i18n';
+  import { inspectCookieFile } from '../../lib/cookie-file';
+  import { languageLabel, getUiLocale, subscribeUiLocale, t } from '../../lib/i18n';
   import { BUILTIN_LANGUAGE_PROFILES, getPublication } from '../../lib/languages';
   import { getLabStore, type LabSnapshot } from '../../lib/sync-store';
   import type {
@@ -578,6 +579,15 @@
 
   // Cookies manager
   let cookiesInput = $state('');
+  const cookieFile = $derived(inspectCookieFile(cookiesInput));
+  const cookieHint = $derived(local(
+    '只接受仅包含 youtube.com 及其子域名的 Netscape 文件。',
+    'Use a Netscape file containing only youtube.com and its subdomains.',
+    'youtube.com とそのサブドメインのみを含む Netscape 形式のファイルを使用してください。',
+    'Utilisez un fichier Netscape limité à youtube.com et ses sous-domaines.',
+    'Usa un archivo Netscape solo con youtube.com y sus subdominios.',
+    'Nur Netscape-Dateien für youtube.com und dessen Subdomains sind zulässig.',
+  ));
   let cookiesBusy = $state(false);
   let cookiesNotice = $state<string | null>(null);
   let cookiesError = $state<string | null>(null);
@@ -624,7 +634,7 @@
 
   const { chrome, chromeLang, isCjkUi, pageTitle } = $derived(getPublication(siteConfig, snap.activeLang, uiLocale));
 
-  function local(zh: string, en: string, ja?: string, fr?: string, es?: string, de?: string): string {
+  function local(zh: string, en: string, ja: string, fr: string, es: string, de: string): string {
     return { zh, en, ja, fr, es, de }[uiLocale] ?? en;
   }
 
@@ -660,11 +670,16 @@
     if (!iso) return '—';
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return iso;
-    return d.toISOString().replace('T', ' ').slice(0, 16);
+    return new Intl.DateTimeFormat(uiLocale, { dateStyle: 'short', timeStyle: 'short' }).format(d);
   }
 
   function extractError(err: unknown, fallback: string): string {
-    return err instanceof Error && err.message ? err.message : fallback;
+    if (!(err instanceof Error) || !err.message) return fallback;
+    // Keep localized form validation and avoid exposing raw server messages.
+    if (!('status' in err)) return err.message;
+    if (err.status === 401) return local('请重新登录。', 'Please sign in again.', 'もう一度ログインしてください。', 'Reconnectez-vous.', 'Vuelve a iniciar sesión.', 'Bitte melde dich erneut an.');
+    if (err.status === 0) return local('连接失败，请检查网络后重试。', 'Check your connection and try again.', '接続を確認してやり直してください。', 'Vérifiez votre connexion et réessayez.', 'Comprueba la conexión y vuelve a intentarlo.', 'Prüfe deine Verbindung und versuche es erneut.');
+    return fallback;
   }
 
   function applySettingsToForm(s: StudioSettings) {
@@ -771,6 +786,7 @@
 
   async function copyInviteLink(code: string) {
     const url = inviteShareUrl(code);
+    invError = null;
     try {
       await navigator.clipboard.writeText(url);
       copiedInviteCode = code;
@@ -779,6 +795,7 @@
       }, 2000);
     } catch {
       copiedInviteCode = null;
+      invError = local('复制失败，请手动复制链接。', 'Copy failed. Copy the link manually.', 'コピーできませんでした。リンクを手動でコピーしてください。', 'Échec de la copie. Copiez le lien manuellement.', 'No se pudo copiar. Copia el enlace manualmente.', 'Kopieren fehlgeschlagen. Kopiere den Link manuell.');
     }
   }
 
@@ -832,7 +849,7 @@
       usersState = usersRes.users;
       studioDataLoaded = true;
     } catch (err) {
-      studioLoadError = extractError(err, local('加载工作室数据失败。', 'Failed to load Studio data.'));
+      studioLoadError = extractError(err, local('加载工作室数据失败。', 'Failed to load Studio data.', 'スタジオを読み込めませんでした。', 'Impossible de charger le studio.', 'No se pudo cargar el estudio.', 'Studio konnte nicht geladen werden.'));
     }
   }
 
@@ -882,6 +899,20 @@
     });
 
     const params = new URLSearchParams(window.location.search);
+    if (params.get('retryExamples') === '1') {
+      const seedLang = params.get('lang');
+      if (seedLang && Object.hasOwn(exampleLangs, seedLang)) {
+        for (const code of Object.keys(exampleLangs)) exampleLangs[code] = code === seedLang;
+        params.delete('lang');
+      }
+      examplesError = local(
+        '站长账号已创建。示例课未能全部添加，请在这里重试。', 'Account created. Some examples could not be added. Retry here.',
+        'アカウントを作成しました。サンプルの追加をここで再試行してください。', 'Compte créé. Réessayez ici l’ajout des exemples manquants.',
+        'Cuenta creada. Vuelve a añadir los ejemplos pendientes aquí.', 'Konto erstellt. Füge die fehlenden Beispiele hier erneut hinzu.',
+      );
+      params.delete('retryExamples');
+      history.replaceState(history.state, '', window.location.pathname + '?' + params + window.location.hash);
+    }
     const tabParam = params.get('tab');
     if (tabParam === 'import' || tabParam === 'subscriptions' || tabParam === 'jobs' || tabParam === 'settings') {
       tabOverride = tabParam;
@@ -965,20 +996,21 @@
 
   async function handleImportSubmit(event: SubmitEvent) {
     event.preventDefault();
+    if (!hasLlmConfigured) return jumpToLlmSettings();
     importError = null;
 
     const client = store.getSelfHostClient();
     if (!client) {
-      importError = local('自托管后端不可用。', 'Self-hosted backend client unavailable.');
+      importError = local('自托管后端不可用。', 'Self-hosted backend client unavailable.', 'サーバーを利用できません。', 'Serveur indisponible.', 'Servidor no disponible.', 'Server nicht verfügbar.');
       return;
     }
 
     importSubmitting = true;
     try {
       if (importKind === 'youtube') {
-        if (!ytUrl.trim()) throw new Error(local('请输入 YouTube 链接。', 'Please enter a YouTube URL.'));
+        if (!ytUrl.trim()) throw new Error(local('请输入 YouTube 链接。', 'Please enter a YouTube URL.', 'YouTube の URL を入力してください。', 'Saisissez une URL YouTube.', 'Introduce una URL de YouTube.', 'Gib eine YouTube-URL ein.'));
         if (!ytIncludeListening && !ytIncludeReading) {
-          throw new Error(local('请至少勾选「生成听力课程」或「生成阅读课程」。', 'Select at least one of Listening or Reading.'));
+          throw new Error(local('请至少勾选「生成听力课程」或「生成阅读课程」。', 'Select at least one of Listening or Reading.', 'リスニングか読解を選んでください。', 'Choisissez la lecture ou l’écoute.', 'Elige lectura o escucha.', 'Wähle Lesen oder Hören aus.'));
         }
         const { job } = await client.studio.importYouTube({
           url: ytUrl.trim(),
@@ -994,7 +1026,7 @@
         ytUrl = '';
         ytManualSub = '';
       } else if (importKind === 'web') {
-        if (!webUrl.trim()) throw new Error(local('请输入网页 URL。', 'Please enter a webpage URL.'));
+        if (!webUrl.trim()) throw new Error(local('请输入网页 URL。', 'Please enter a webpage URL.', 'ウェブページの URL を入力してください。', 'Saisissez l’URL de la page.', 'Introduce la URL de la página.', 'Gib die URL der Seite ein.'));
         const { job } = await client.studio.importWeb({
           url: webUrl.trim(),
           targetLang: impTargetLang,
@@ -1008,7 +1040,7 @@
         webTitle = '';
         webSourceName = '';
       } else if (importKind === 'text') {
-        if (!textBody.trim()) throw new Error(local('请输入待导入的正文或 Markdown 文本。', 'Please enter text or Markdown content.'));
+        if (!textBody.trim()) throw new Error(local('请输入待导入的正文或 Markdown 文本。', 'Please enter text or Markdown content.', 'テキストか Markdown を入力してください。', 'Saisissez du texte ou du Markdown.', 'Introduce texto o Markdown.', 'Gib Text oder Markdown ein.'));
         const { job } = await client.studio.importText({
           text: textBody.trim(),
           targetLang: impTargetLang,
@@ -1027,8 +1059,8 @@
         textTopic = '';
         textBody = '';
       } else if (importKind === 'audio') {
-        if (!audioFile) throw new Error(local('请选择要上传的音频文件。', 'Please choose an audio file to upload.'));
-        if (!audioTitle.trim()) throw new Error(local('请输入音频课程标题。', 'Please enter a lesson title.'));
+        if (!audioFile) throw new Error(local('请选择要上传的音频文件。', 'Please choose an audio file to upload.', '音声ファイルを選んでください。', 'Choisissez un fichier audio.', 'Elige un archivo de audio.', 'Wähle eine Audiodatei.'));
+        if (!audioTitle.trim()) throw new Error(local('请输入音频课程标题。', 'Please enter a lesson title.', 'レッスン名を入力してください。', 'Saisissez le titre du cours.', 'Escribe el título de la lección.', 'Gib den Titel der Lektion ein.'));
         const { job } = await client.studio.importAudio({
           file: audioFile,
           filename: audioFile.name,
@@ -1046,7 +1078,7 @@
         audioSubtitle = '';
         if (audioInputEl) audioInputEl.value = '';
       } else {
-        if (!podFeedUrl.trim()) throw new Error(local('请输入 Podcast RSS 地址。', 'Please enter a Podcast RSS feed URL.'));
+        if (!podFeedUrl.trim()) throw new Error(local('请输入 Podcast RSS 地址。', 'Please enter a Podcast RSS feed URL.', 'ポッドキャストの RSS URL を入力してください。', 'Saisissez l’URL du flux RSS du podcast.', 'Introduce la URL del canal RSS del pódcast.', 'Gib die RSS-Adresse des Podcasts ein.'));
         const ref = podEpisodeRef.trim();
         const isUrl = /^https?:\/\//i.test(ref);
         const { job } = await client.studio.importPodcast({
@@ -1061,7 +1093,7 @@
         podEpisodeRef = '';
       }
     } catch (err) {
-      importError = extractError(err, local('提交导入任务失败。', 'Failed to queue import job.'));
+      importError = extractError(err, local('提交导入任务失败。', 'Failed to queue import job.', 'インポートを開始できませんでした。', 'Impossible de lancer l’importation.', 'No se pudo iniciar la importación.', 'Import konnte nicht gestartet werden.'));
     } finally {
       importSubmitting = false;
     }
@@ -1078,7 +1110,7 @@
     srcSubmitting = true;
     try {
       if (!srcName.trim() || !srcUrl.trim()) {
-        throw new Error(local('请填写订阅源名称与链接。', 'Name and URL are required.'));
+        throw new Error(local('请填写订阅源名称与链接。', 'Name and URL are required.', '名前と URL は必須です。', 'Le nom et l’URL sont obligatoires.', 'Se requieren el nombre y la URL.', 'Name und URL sind erforderlich.'));
       }
       const { source } = await client.studio.createSource({
         kind: srcKind,
@@ -1094,9 +1126,9 @@
       sourcesState = [source, ...sources];
       srcName = '';
       srcUrl = '';
-      srcNotice = local(`已添加订阅源：${source.name}`, `Subscription added: ${source.name}`);
+      srcNotice = local(`已添加订阅源：${source.name}`, `Subscription added: ${source.name}`, `購読を追加しました · ${source.name}`, `Source ajoutée · ${source.name}`, `Fuente añadida · ${source.name}`, `Quelle hinzugefügt · ${source.name}`);
     } catch (err) {
-      srcError = extractError(err, local('添加订阅源失败。', 'Failed to create subscription.'));
+      srcError = extractError(err, local('添加订阅源失败。', 'Failed to create subscription.', '購読を追加できませんでした。', 'Impossible d’ajouter la source.', 'No se pudo añadir la fuente.', 'Quelle konnte nicht hinzugefügt werden.'));
     } finally {
       srcSubmitting = false;
     }
@@ -1111,7 +1143,7 @@
       const { source: updated } = await client.studio.updateSource(source.id, { enabled: !source.enabled });
       sourcesState = sources.map(s => (s.id === source.id ? updated : s));
     } catch (err) {
-      srcError = extractError(err, local('更新订阅状态失败。', 'Failed to update subscription.'));
+      srcError = extractError(err, local('更新订阅状态失败。', 'Failed to update subscription.', '購読を更新できませんでした。', 'Impossible de mettre à jour la source.', 'No se pudo actualizar la fuente.', 'Quelle konnte nicht aktualisiert werden.'));
     } finally {
       srcBusyId = null;
     }
@@ -1126,9 +1158,9 @@
     try {
       const { job } = await client.studio.runSource(source.id);
       prependJob(job, false);
-      srcNotice = local(`已触发拉取任务：${job.id}`, `Queued fetch job: ${job.id}`);
+      srcNotice = local(`已触发拉取任务：${job.id}`, `Queued fetch job: ${job.id}`, `取得を予約しました · ${job.id}`, `Récupération planifiée · ${job.id}`, `Descarga programada · ${job.id}`, `Abruf geplant · ${job.id}`);
     } catch (err) {
-      srcError = extractError(err, local('立即运行失败。', 'Failed to trigger source run.'));
+      srcError = extractError(err, local('立即运行失败。', 'Failed to trigger source run.', '取得を開始できませんでした。', 'Impossible de lancer la récupération.', 'No se pudo iniciar la descarga.', 'Abruf konnte nicht gestartet werden.'));
     } finally {
       srcBusyId = null;
     }
@@ -1144,7 +1176,7 @@
       sourcesState = sources.filter(s => s.id !== sourceId);
       confirmDeleteSourceId = null;
     } catch (err) {
-      srcError = extractError(err, local('删除订阅源失败。', 'Failed to delete subscription.'));
+      srcError = extractError(err, local('删除订阅源失败。', 'Failed to delete subscription.', '購読を削除できませんでした。', 'Impossible de supprimer la source.', 'No se pudo eliminar la fuente.', 'Quelle konnte nicht gelöscht werden.'));
     } finally {
       srcBusyId = null;
     }
@@ -1158,7 +1190,7 @@
       .filter(([, checked]) => checked)
       .map(([code]) => code);
     if (!selected.length) {
-      examplesError = local('请至少勾选一种示例语言。', 'Select at least one language to seed.');
+      examplesError = local('请至少勾选一种示例语言。', 'Select at least one language to seed.', '言語を選んでください。', 'Choisissez au moins une langue.', 'Elige al menos un idioma.', 'Wähle mindestens eine Sprache.');
       return;
     }
     examplesBusy = true;
@@ -1167,12 +1199,12 @@
     try {
       const res = await client.studio.seedExamples({ languages: selected });
       await store.refreshContent();
-      examplesNotice = local(
-        `已写入示例课程（${res.seeded.join(', ') || selected.join(', ')}）。`,
-        `Seeded starter examples (${res.seeded.join(', ') || selected.join(', ')}).`,
-      );
+      const ids = res.seeded.join(', ');
+      examplesNotice = ids
+        ? local('已添加示例', 'Examples added', 'サンプルを追加しました', 'Exemples ajoutés', 'Ejemplos añadidos', 'Beispiele hinzugefügt') + ' · ' + ids
+        : local('所选示例已存在。', 'The examples already exist.', 'サンプルはすでに存在します。', 'Ces exemples existent déjà.', 'Los ejemplos ya existen.', 'Diese Beispiele sind bereits vorhanden.');
     } catch (err) {
-      examplesError = extractError(err, local('写入示例课程失败。', 'Failed to seed examples.'));
+      examplesError = extractError(err, local('写入示例课程失败。', 'Failed to seed examples.', 'サンプルを追加できませんでした。', 'Impossible d’ajouter les exemples.', 'No se pudieron añadir los ejemplos.', 'Beispiele konnten nicht hinzugefügt werden.'));
     } finally {
       examplesBusy = false;
     }
@@ -1188,9 +1220,9 @@
       await client.studio.clearExamples();
       await store.refreshContent();
       confirmClearExamples = false;
-      examplesNotice = local('已清除所有示例课程。', 'Cleared all starter example lessons.');
+      examplesNotice = local('已清除所有示例课程。', 'Cleared all starter example lessons.', 'サンプルを削除しました。', 'Exemples supprimés.', 'Ejemplos eliminados.', 'Beispiele gelöscht.');
     } catch (err) {
-      examplesError = extractError(err, local('清除示例课程失败。', 'Failed to clear examples.'));
+      examplesError = extractError(err, local('清除示例课程失败。', 'Failed to clear examples.', 'サンプルを削除できませんでした。', 'Impossible de supprimer les exemples.', 'No se pudieron eliminar los ejemplos.', 'Beispiele konnten nicht gelöscht werden.'));
     } finally {
       examplesBusy = false;
     }
@@ -1206,9 +1238,9 @@
       await client.studio.deleteLesson(lessonId);
       await store.refreshContent();
       confirmDeleteLessonId = null;
-      lessonNotice = local(`已删除课程 ${lessonId}。`, `Deleted lesson ${lessonId}.`);
+      lessonNotice = local(`已删除课程 ${lessonId}。`, `Deleted lesson ${lessonId}.`, `レッスン ${lessonId} を削除しました。`, `Cours ${lessonId} supprimé.`, `Lección ${lessonId} eliminada.`, `Lektion ${lessonId} gelöscht.`);
     } catch (err) {
-      lessonError = extractError(err, local('删除课程失败。', 'Failed to delete lesson.'));
+      lessonError = extractError(err, local('删除课程失败。', 'Failed to delete lesson.', 'レッスンを削除できませんでした。', 'Impossible de supprimer le cours.', 'No se pudo eliminar la lección.', 'Lektion konnte nicht gelöscht werden.'));
     } finally {
       deletingLessonId = null;
     }
@@ -1268,20 +1300,17 @@
   async function handleUploadCookies() {
     const client = store.getSelfHostClient();
     if (!client) return;
-    if (!cookiesInput.trim()) {
-      cookiesError = local('请先粘贴 Netscape 格式的 cookies.txt 内容。', 'Paste Netscape cookies.txt content first.');
-      return;
-    }
+    if (!cookieFile) return;
     cookiesBusy = true;
     cookiesError = null;
     cookiesNotice = null;
     try {
-      const res = await client.studio.uploadCookies(cookiesInput.trim());
+      const res = await client.studio.uploadCookies(cookieFile.content);
       if (settings) settingsState = { ...settings, hasCookies: res.hasCookies };
       cookiesInput = '';
-      cookiesNotice = local('YouTube cookies.txt 已保存。', 'YouTube cookies.txt saved.');
+      cookiesNotice = local('YouTube cookies.txt 已保存。', 'YouTube cookies.txt saved.', 'YouTube の Cookie を保存しました。', 'Cookies YouTube enregistrés.', 'Cookies de YouTube guardadas.', 'YouTube-Cookies gespeichert.');
     } catch (err) {
-      cookiesError = extractError(err, local('保存 cookies.txt 失败。', 'Failed to upload cookies.'));
+      cookiesError = extractError(err, local('保存 cookies.txt 失败。', 'Failed to upload cookies.', 'Cookie を保存できませんでした。', 'Impossible d’enregistrer les cookies.', 'No se pudieron guardar las cookies.', 'Cookies konnten nicht gespeichert werden.'));
     } finally {
       cookiesBusy = false;
     }
@@ -1296,9 +1325,9 @@
     try {
       const res = await client.studio.deleteCookies();
       if (settings) settingsState = { ...settings, hasCookies: res.hasCookies };
-      cookiesNotice = local('已移除 cookies.txt。', 'Removed cookies.txt.');
+      cookiesNotice = local('已移除 cookies.txt。', 'Removed cookies.txt.', 'Cookie を削除しました。', 'Cookies supprimés.', 'Cookies eliminadas.', 'Cookies gelöscht.');
     } catch (err) {
-      cookiesError = extractError(err, local('移除 cookies.txt 失败。', 'Failed to remove cookies.'));
+      cookiesError = extractError(err, local('移除 cookies.txt 失败。', 'Failed to remove cookies.', 'Cookie を削除できませんでした。', 'Impossible de supprimer les cookies.', 'No se pudieron eliminar las cookies.', 'Cookies konnten nicht gelöscht werden.'));
     } finally {
       cookiesBusy = false;
     }
@@ -1321,7 +1350,7 @@
       lastCreatedInvite = invite;
       invNote = '';
     } catch (err) {
-      invError = extractError(err, local('创建邀请码失败。', 'Failed to create invite code.'));
+      invError = extractError(err, local('创建邀请码失败。', 'Failed to create invite code.', '招待コードを作成できませんでした。', 'Impossible de créer l’invitation.', 'No se pudo crear la invitación.', 'Einladung konnte nicht erstellt werden.'));
     } finally {
       invCreating = false;
     }
@@ -1336,7 +1365,7 @@
       await client.studio.deleteInvite(code);
       invitesState = invites.map(inv => (inv.code === code ? { ...inv, revoked: true } : inv));
     } catch (err) {
-      invError = extractError(err, local('吊销邀请码失败。', 'Failed to revoke invite.'));
+      invError = extractError(err, local('吊销邀请码失败。', 'Failed to revoke invite.', '招待を取り消せませんでした。', 'Impossible de révoquer l’invitation.', 'No se pudo revocar la invitación.', 'Einladung konnte nicht widerrufen werden.'));
     } finally {
       revokingCode = null;
     }
@@ -1409,7 +1438,7 @@
     try {
       await client.studio.saveProfile(profile);
       await store.refreshContent();
-      profileNotice = local(`已保存自定义语言配置：${profile.name} (${profile.code})`, `Saved language profile: ${profile.name} (${profile.code})`);
+      profileNotice = local(`已保存自定义语言配置：${profile.name} (${profile.code})`, `Saved language profile: ${profile.name} (${profile.code})`, `言語設定を保存しました · ${profile.name}`, `Profil enregistré · ${profile.name}`, `Perfil guardado · ${profile.name}`, `Sprachprofil gespeichert · ${profile.name}`);
       profCode = '';
       profName = '';
       profNativeName = '';
@@ -1445,7 +1474,7 @@
       await client.studio.deleteProfile(code);
       await store.refreshContent();
       confirmDeleteProfileCode = null;
-      profileNotice = local(`已删除语言配置 ${code}。`, `Deleted language profile ${code}.`);
+      profileNotice = local(`已删除语言配置 ${code}。`, `Deleted language profile ${code}.`, `言語設定を削除しました · ${code}`, `Profil supprimé · ${code}`, `Perfil eliminado · ${code}`, `Sprachprofil gelöscht · ${code}`);
     } catch (err) {
       profileError = extractError(err, local(
         '删除语言配置失败。', 'Failed to delete language profile.', '言語プロファイルを削除できませんでした。',
@@ -1761,62 +1790,16 @@
     </main>
 
   {:else}
-    <!-- Owner Studio Console -->
-    <div class="border-b border-[var(--ink-primary)] bg-[var(--bg-inset)] px-4 md:px-6 py-4">
-      <div class="max-w-[1200px] mx-auto flex flex-col md:flex-row md:items-end justify-between gap-3">
-        <div>
-          <p class="font-mono-tab text-[11px] uppercase tracking-[0.12em] text-[var(--ink-secondary)]">
-            {t('auth.owner', uiLocale)} · {auth.username}
-          </p>
-          <h1 class:font-ui-serif={isCjkUi} class="font-de font-bold text-[24px] md:text-[28px] leading-[1.15] tracking-[-0.02em] mt-0.5">
-            {t('studio.title', uiLocale)}
-          </h1>
-        </div>
-        <div class="flex flex-wrap items-center gap-2 font-mono-tab text-[11px] uppercase tracking-[0.06em]">
-          <span class="px-2.5 py-1 border border-[var(--ink-primary)] bg-[var(--bg-paper)]">
-            {lessons.length} {t('studio.lessons', uiLocale)}
-          </span>
-          <span class="px-2.5 py-1 border border-[var(--rule-soft)] bg-[var(--bg-paper)] text-[var(--ink-secondary)]">
-            {sources.length} {t('studio.sources', uiLocale)}
-          </span>
-          <span
-            class="px-2.5 py-1 border flex items-center gap-1.5"
-            class:border-[var(--signal-red)]={activeJobsCount > 0}
-            class:text-[var(--signal-red)]={activeJobsCount > 0}
-            class:bg-[var(--bg-focus)]={activeJobsCount > 0}
-            class:border-[var(--rule-soft)]={activeJobsCount === 0}
-            class:bg-[var(--bg-paper)]={activeJobsCount === 0}
-            class:text-[var(--ink-secondary)]={activeJobsCount === 0}
-          >
-            {#if activeJobsCount > 0}
-              <span class="led-dot sync-led-pulsing bg-[var(--signal-red)]"></span>
-            {/if}
-            {activeJobsCount} {local('运行中', 'ACTIVE', '処理中', 'En cours', 'En curso', 'Aktiv')}
-          </span>
-          {#if hasLlmConfigured}
-            <span class="px-2.5 py-1 border border-[var(--ink-primary)] bg-[var(--bg-paper)] text-[var(--ink-primary)]">
-              {local('LLM 就绪', 'LLM READY', 'LLM 設定済み', 'LLM prêt', 'LLM listo', 'LLM bereit')}
-            </span>
-          {:else}
-            <button
-              type="button"
-              onclick={jumpToLlmSettings}
-              class="px-2.5 py-1 border border-[var(--signal-red)] bg-[var(--bg-focus)] text-[var(--signal-red)] hover:bg-[var(--signal-red)] hover:text-[var(--bg-paper)]"
-            >
-              {local('LLM 未配置', 'LLM NOT SET', 'LLM 未設定', 'LLM non configuré', 'LLM sin configurar', 'LLM nicht eingerichtet')}
-            </button>
-          {/if}
-          <button
-            type="button"
-            disabled={signingOut}
-            onclick={handleLogout}
-            class="md:hidden px-2.5 py-1 border border-[var(--rule-soft)] bg-[var(--bg-paper)] text-[var(--ink-secondary)] hover:border-[var(--signal-red)] hover:text-[var(--signal-red)] transition-colors duration-[var(--motion-mechanical)] ease-linear"
-          >
-            {t('auth.logout', uiLocale)}
-          </button>
-        </div>
-      </div>
-    </div>
+    <header class="w-full max-w-[1200px] mx-auto px-4 md:px-6 pt-4 flex flex-wrap items-baseline gap-x-4">
+      <h1 class:font-ui-serif={isCjkUi} class="font-de font-bold text-[24px] md:text-[28px] leading-tight">
+        {t('studio.title', uiLocale)}
+      </h1>
+      <span class="text-[13px] text-[var(--ink-secondary)] [overflow-wrap:anywhere]">{auth.username}</span>
+      <button type="button" disabled={signingOut} onclick={handleLogout}
+        class="md:hidden ml-auto min-h-[40px] text-[13px] hover:underline">
+        {t('auth.logout', uiLocale)}
+      </button>
+    </header>
 
     <!-- 4-Tab Zeitung Segmented Navigation -->
     <nav
@@ -1825,7 +1808,7 @@
       class:font-de={!isCjkUi}
       class="border-b border-[var(--ink-primary)] bg-[var(--bg-paper)]"
     >
-      <div class="max-w-[1200px] mx-auto grid grid-cols-2 md:grid-cols-4" role="tablist" aria-label={t('studio.title', uiLocale)}>
+      <div class="max-w-[1200px] mx-auto px-4 md:px-6 flex justify-between items-stretch md:grid md:grid-cols-4" role="tablist" aria-label={t('studio.title', uiLocale)}>
         {#each [
           { id: 'import', label: t('studio.import', uiLocale) },
           { id: 'subscriptions', label: t('studio.sources', uiLocale) },
@@ -1838,14 +1821,9 @@
             role="tab"
             aria-selected={isSelected}
             onclick={() => tabOverride = tab.id as StudioTab}
-            class="min-h-[46px] px-3 md:px-5 text-left md:text-center border-r border-b md:border-b-0 border-[var(--ink-primary)] last:border-r-0 flex items-center justify-between md:justify-center gap-2 transition-colors duration-[var(--motion-mechanical)] ease-linear"
-            class:bg-[var(--ink-primary)]={isSelected}
-            class:text-[var(--bg-paper)]={isSelected}
-            class:text-[var(--ink-secondary)]={!isSelected}
-            class:hover:bg-[var(--bg-inset)]={!isSelected}
-            class:hover:text-[var(--ink-primary)]={!isSelected}
+            class="studio-tab text-[13px] md:text-[15px]"
           >
-            <span class="min-w-0 text-[14px] font-medium [overflow-wrap:anywhere]">{tab.label}</span>
+            {tab.label}
             {#if tab.id === 'jobs' && activeJobsCount > 0}
               <span class="led-dot sync-led-pulsing bg-[var(--signal-red)]"></span>
             {/if}
@@ -1855,7 +1833,7 @@
     </nav>
 
     <!-- Main Studio Body -->
-    <main class="flex-1 w-full max-w-[1200px] mx-auto px-4 md:px-6 py-6 md:py-8 space-y-6">
+    <main class="flex-1 w-full max-w-[1200px] mx-auto px-4 md:px-6 py-3 md:py-5 space-y-6">
       {#if studioLoadError}
         <div role="alert" class="border border-[var(--signal-red)] bg-[var(--bg-focus)] px-4 py-3 flex items-center justify-between gap-3 text-[13px] text-[var(--signal-red)]">
           <span>{studioLoadError}</span>
@@ -1894,41 +1872,14 @@
       <!-- TAB 1: IMPORT MATERIAL                                              -->
       <!-- =================================================================== -->
       {#if activeTab === 'import'}
-        {#if !hasLlmConfigured}
-          <div class="border border-[var(--signal-red)] bg-[var(--bg-focus)] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="text-[13px]">
-              <span class="font-mono-tab text-[11px] uppercase tracking-[0.08em] text-[var(--signal-red)] font-semibold mr-2">
-                [{local('需配置 LLM', 'LLM REQUIRED', 'LLM 設定が必要', 'LLM requis', 'Se necesita un LLM', 'LLM erforderlich')}]
-              </span>
-              <span>
-                {local(
-                  '请先在设置中选择 AI 服务或本地命令行工具，再导入素材。',
-                  'Choose an AI provider or local CLI in Settings before importing materials.',
-                  'インポートする前に、設定で AI プロバイダーかローカル CLI を選択してください。',
-                  'Avant d’importer, choisissez un fournisseur d’IA ou une CLI locale dans les paramètres.',
-                  'Antes de importar, elige un proveedor de IA o una CLI local en los ajustes.',
-                  'Wähle vor dem Import einen KI-Anbieter oder eine lokale CLI in den Einstellungen.',
-                )}
-              </span>
-            </div>
-            <button
-              type="button"
-              onclick={jumpToLlmSettings}
-              class="shrink-0 min-h-[34px] px-3.5 border border-[var(--signal-red)] text-[var(--signal-red)] hover:bg-[var(--signal-red)] hover:text-[var(--bg-paper)] font-mono-tab text-[11px] uppercase tracking-[0.08em] transition-colors duration-[var(--motion-mechanical)] ease-linear"
-            >
-              {configureAiLabel}
-            </button>
-          </div>
-        {/if}
-
         <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
           <!-- Left: Import Source Card -->
-          <section class="min-w-0 border border-[var(--ink-primary)] bg-[var(--bg-paper)]">
+          <section class="min-w-0">
             <!-- 5 Source Type Sub-Tabs -->
-            <div class="grid grid-cols-2 sm:grid-cols-5 border-b border-[var(--ink-primary)] bg-[var(--bg-inset)]" role="tablist" aria-label={t('common.source', uiLocale)}>
+            <div class="studio-sources flex flex-wrap items-center justify-between sm:justify-start sm:gap-x-6" role="tablist" aria-label={t('common.source', uiLocale)}>
               {#each [
-                { id: 'youtube', label: t('studio.youtube', uiLocale) },
-                { id: 'web', label: t('studio.web', uiLocale) },
+                { id: 'youtube', label: 'YouTube' },
+                { id: 'web', label: local('网页', 'Web', 'ウェブ', 'Web', 'Web', 'Web') },
                 { id: 'text', label: t('studio.text', uiLocale) },
                 { id: 'audio', label: t('studio.audio', uiLocale) },
                 { id: 'podcast', label: t('studio.podcast', uiLocale) },
@@ -1942,21 +1893,23 @@
                     importKindOverride = src.id as ImportKind;
                     importError = null;
                   }}
-                  class={'min-h-[42px] px-2 font-mono-tab text-[11px] tracking-[0.06em] last:col-span-2 sm:last:col-span-1 border-r border-b sm:border-b-0 border-[var(--ink-primary)] max-sm:[&:nth-child(2n)]:border-r-0 last:border-r-0 last:border-b-0 transition-colors duration-[var(--motion-mechanical)] ease-linear'}
-                  class:bg-[var(--ink-primary)]={active}
-                  class:text-[var(--bg-paper)]={active}
-                  class:text-[var(--ink-secondary)]={!active}
-                  class:hover:bg-[var(--bg-paper)]={!active}
-                  class:hover:text-[var(--ink-primary)]={!active}
+                  class="studio-tab text-[13px]"
                 >
                   {src.label}
                 </button>
               {/each}
             </div>
 
-            <form onsubmit={handleImportSubmit} class="p-5 md:p-6 space-y-5">
+            <form onsubmit={handleImportSubmit} class="pt-4 space-y-5">
+              {#if !hasLlmConfigured}
+                <div class="flex flex-wrap items-baseline gap-x-3 text-[13px]">
+                  <button type="button" onclick={jumpToLlmSettings} class="min-h-[40px] font-medium underline underline-offset-4">
+                    {configureAiLabel}
+                  </button>
+                </div>
+              {/if}
               <!-- Shared Language / Level Row -->
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pb-4 border-b border-[var(--rule-soft)]">
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 items-end [&>div]:min-w-0 [&>div:first-child]:col-span-2 sm:[&>div:first-child]:col-span-1">
                 <div>
                   <label for="imp-target-lang" class="studio-label">{t('studio.targetLang', uiLocale)}</label>
                   <select
@@ -1966,13 +1919,18 @@
                     class="studio-input w-full"
                   >
                     {#each profiles as profile (profile.code)}
-                      <option value={profile.code}>{profile.name} · {profile.nativeName} ({profile.code})</option>
+                      <option value={profile.code}>{languageLabel(profile, uiLocale)}</option>
                     {/each}
                   </select>
                 </div>
                 <div>
                   <label for="imp-native-lang" class="studio-label">{t('studio.nativeLang', uiLocale)}</label>
-                  <input id="imp-native-lang" type="text" bind:value={impNativeLang} placeholder="zh-CN" class="studio-input w-full" />
+                  <datalist id="native-languages">
+                    {#each NATIVE_LANG_PRESETS as code}
+                      <option value={code}>{new Intl.DisplayNames([uiLocale], { type: 'language' }).of(code)}</option>
+                    {/each}
+                  </datalist>
+                  <input list="native-languages" id="imp-native-lang" type="text" bind:value={impNativeLang} placeholder="zh-CN" class="studio-input w-full" />
                 </div>
                 <div>
                   <label for="imp-level" class="studio-label">{t('studio.level', uiLocale)}</label>
@@ -2315,22 +2273,10 @@
                 </div>
               {/if}
 
-              <div class="pt-1 flex flex-wrap items-center justify-between gap-3">
-                <div class="flex flex-wrap items-center gap-3 font-mono-tab text-[11px] text-[var(--ink-secondary)]">
-                  <span>{impTargetLang.toUpperCase()} → {impNativeLang || 'zh-CN'} · {impLevel}</span>
-                  {#if !hasLlmConfigured}
-                    <button
-                      type="button"
-                      onclick={jumpToLlmSettings}
-                      class="px-2.5 py-1 border border-[var(--signal-red)] text-[var(--signal-red)] hover:bg-[var(--signal-red)] hover:text-[var(--bg-paper)]"
-                    >
-                      {configureAiLabel}
-                    </button>
-                  {/if}
-                </div>
+              <div class="pt-1">
                 <button
                   type="submit"
-                  disabled={importSubmitting}
+                  disabled={importSubmitting || !hasLlmConfigured}
                   class="min-h-[44px] px-6 bg-[var(--ink-primary)] text-[var(--bg-paper)] hover:bg-[var(--signal-red)] disabled:bg-[var(--ink-secondary)] font-mono-tab text-[12px] uppercase tracking-[0.1em] transition-colors duration-[var(--motion-mechanical)] ease-linear"
                 >
                   {importSubmitting ? local('正在入队…', 'QUEUING...', '追加中…', 'Ajout en cours…', 'Enviando…', 'Wird eingereiht…') : local('开始导入生成', 'Queue Import Job', 'インポートを開始', 'Lancer l’importation', 'Iniciar importación', 'Import starten')}
@@ -2340,8 +2286,8 @@
           </section>
 
           <!-- Right: Live Jobs Queue Rail -->
-          <aside class="min-w-0 border border-[var(--ink-primary)] bg-[var(--bg-paper)] [overflow-wrap:anywhere]">
-            <div class="px-4 py-3 bg-[var(--bg-inset)] border-b border-[var(--ink-primary)] flex flex-wrap gap-2 items-center justify-between">
+          <aside class="min-w-0 [overflow-wrap:anywhere]">
+            <div class="py-3 border-b border-[var(--ink-primary)] flex flex-wrap gap-2 items-center justify-between">
               <div class="flex items-center gap-2">
                 {#if activeJobsCount > 0}
                   <span class="led-dot sync-led-pulsing bg-[var(--signal-red)]"></span>
@@ -2405,14 +2351,14 @@
       <!-- TAB 2: SUBSCRIPTIONS                                                -->
       <!-- =================================================================== -->
       {:else if activeTab === 'subscriptions'}
-        <section class="border border-[var(--ink-primary)] bg-[var(--bg-paper)]">
+        <section class="min-w-0">
           <div class="px-5 py-3.5 bg-[var(--bg-inset)] border-b border-[var(--ink-primary)]">
             <h2 class="font-mono-tab text-[12px] tracking-[0.1em] font-semibold">
               {local('新增自动订阅源', 'ADD SUBSCRIPTION SOURCE', '購読先を追加', 'Ajouter une source', 'Añadir fuente', 'Quelle hinzufügen')}
             </h2>
           </div>
 
-          <form onsubmit={handleCreateSource} class="p-5 space-y-4">
+          <form onsubmit={handleCreateSource} class="py-5 space-y-4">
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div>
                 <label for="src-kind" class="studio-label">{local('订阅类型', 'Source Kind', '購読の種類', 'Type de source', 'Tipo de fuente', 'Quellentyp')}</label>
@@ -2455,13 +2401,18 @@
                   class="studio-input w-full"
                 >
                   {#each profiles as profile (profile.code)}
-                    <option value={profile.code}>{profile.name} · {profile.nativeName} ({profile.code})</option>
+                    <option value={profile.code}>{languageLabel(profile, uiLocale)}</option>
                   {/each}
                 </select>
               </div>
               <div>
                 <label for="src-native" class="studio-label">{t('studio.nativeLang', uiLocale)}</label>
-                <input id="src-native" type="text" bind:value={srcNativeLang} placeholder="zh-CN" class="studio-input w-full" />
+                <datalist id="source-languages">
+                  {#each NATIVE_LANG_PRESETS as code}
+                    <option value={code}>{new Intl.DisplayNames([uiLocale], { type: 'language' }).of(code)}</option>
+                  {/each}
+                </datalist>
+                <input list="source-languages" id="src-native" type="text" bind:value={srcNativeLang} placeholder="zh-CN" class="studio-input w-full" />
               </div>
               <div>
                 <label for="src-level" class="studio-label">{t('studio.level', uiLocale)}</label>
@@ -2504,7 +2455,7 @@
           </form>
         </section>
 
-        <section class="border border-[var(--ink-primary)] bg-[var(--bg-paper)]">
+        <section class="min-w-0">
           <div class="px-5 py-3.5 bg-[var(--bg-inset)] border-b border-[var(--ink-primary)] flex items-center justify-between">
             <h2 class="font-mono-tab text-[12px] tracking-[0.1em] font-semibold">
               {t('studio.sources', uiLocale)} ({sources.length})
@@ -2608,13 +2559,13 @@
       <!-- =================================================================== -->
       {:else if activeTab === 'jobs'}
         <!-- Starter Examples Panel -->
-        <section class="border border-[var(--ink-primary)] bg-[var(--bg-paper)]">
+        <section class="min-w-0">
           <div class="px-5 py-3.5 bg-[var(--bg-inset)] border-b border-[var(--ink-primary)]">
             <h2 class="font-mono-tab text-[12px] tracking-[0.1em] font-semibold">
               {t('studio.examples', uiLocale)}
             </h2>
           </div>
-          <div class="p-5 space-y-4">
+          <div class="py-5 space-y-4">
             <p class="text-[13px] text-[var(--ink-secondary)]">
               {local(
                 '一键写入 5 种内置语言的示例阅读与听力课程用于体验或演示，可随时一键清理。',
@@ -2684,7 +2635,7 @@
         </section>
 
         <!-- Recent Jobs List -->
-        <section class="border border-[var(--ink-primary)] bg-[var(--bg-paper)]">
+        <section class="min-w-0">
           <div class="px-5 py-3.5 bg-[var(--bg-inset)] border-b border-[var(--ink-primary)] flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2.5">
               <h2 class="font-mono-tab text-[12px] tracking-[0.1em] font-semibold">
@@ -2775,7 +2726,7 @@
         </section>
 
         <!-- Lesson Library Table -->
-        <section class="border border-[var(--ink-primary)] bg-[var(--bg-paper)]">
+        <section class="min-w-0">
           <div class="px-5 py-3.5 bg-[var(--bg-inset)] border-b border-[var(--ink-primary)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h2 class="font-mono-tab text-[12px] tracking-[0.1em] font-semibold">
               {t('studio.lessons', uiLocale)} ({filteredLessons.length}/{lessons.length})
@@ -2906,10 +2857,10 @@
           id="settings-site"
           onsubmit={event => handleSaveSettings(event, 'site')}
           oninput={() => delete sectionFeedback.site}
-          class="scroll-mt-4 border border-[var(--ink-primary)] bg-[var(--bg-paper)]"
+          class="scroll-mt-4 min-w-0"
         >
           {@render settingsHeader('site', local('站点信息与访问控制', 'SITE & ACCESS', 'サイトとアクセス管理', 'Site et accès', 'Sitio y acceso', 'Website und Zugriff'))}
-          <fieldset disabled={savingSection === 'site'} class="min-w-0 p-5 space-y-4">
+          <fieldset disabled={savingSection === 'site'} class="min-w-0 py-5 space-y-4">
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label for="cfg-target" class="studio-label">{t('studio.targetLang', uiLocale)}</label>
@@ -2920,7 +2871,7 @@
                   class="studio-input w-full"
                 >
                   {#each profiles as profile (profile.code)}
-                    <option value={profile.code}>{profile.name} · {profile.nativeName} ({profile.code})</option>
+                    <option value={profile.code}>{languageLabel(profile, uiLocale)}</option>
                   {/each}
                 </select>
               </div>
@@ -2936,13 +2887,10 @@
                         delete sectionFeedback.site;
                       }}
                       aria-pressed={cfgDefaultNativeLang === code}
-                      class="font-mono-tab text-[11px] px-2 py-0.5 border transition-colors duration-[var(--motion-mechanical)] ease-linear"
+                      class="font-mono-tab text-[12px] min-h-[36px] px-2 transition-colors duration-[var(--motion-mechanical)] ease-linear"
                       class:bg-[var(--ink-primary)]={cfgDefaultNativeLang === code}
                       class:text-[var(--bg-paper)]={cfgDefaultNativeLang === code}
-                      class:border-[var(--ink-primary)]={cfgDefaultNativeLang === code}
-                      class:border-[var(--rule-soft)]={cfgDefaultNativeLang !== code}
                       class:text-[var(--ink-secondary)]={cfgDefaultNativeLang !== code}
-                      class:hover:border-[var(--ink-primary)]={cfgDefaultNativeLang !== code}
                     >
                       {code}
                     </button>
@@ -2994,10 +2942,10 @@
           id="settings-llm"
           onsubmit={event => handleSaveSettings(event, 'llm')}
           oninput={() => delete sectionFeedback.llm}
-          class="scroll-mt-4 border border-[var(--ink-primary)] bg-[var(--bg-paper)]"
+          class="scroll-mt-4 min-w-0"
         >
           {@render settingsHeader('llm', `LLM · ${t('studio.provider', uiLocale)}`, savedLlmKeyMask)}
-          <fieldset disabled={savingSection === 'llm'} class="min-w-0 p-5 space-y-4">
+          <fieldset disabled={savingSection === 'llm'} class="min-w-0 py-5 space-y-4">
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div class={usesLlmApi ? 'md:col-span-2' : ''}>
                 <label for="cfg-llm-provider" class="studio-label">{t('studio.provider', uiLocale)}</label>
@@ -3124,10 +3072,10 @@
           id="settings-asr"
           onsubmit={event => handleSaveSettings(event, 'asr')}
           oninput={() => delete sectionFeedback.asr}
-          class="scroll-mt-4 border border-[var(--ink-primary)] bg-[var(--bg-paper)]"
+          class="scroll-mt-4 min-w-0"
         >
           {@render settingsHeader('asr', `ASR · ${t('studio.provider', uiLocale)}`, usesAsrApi && hasStoredAsrKey ? settings?.asrApiKeyMasked : undefined)}
-          <fieldset disabled={savingSection === 'asr'} class="min-w-0 p-5 space-y-4">
+          <fieldset disabled={savingSection === 'asr'} class="min-w-0 py-5 space-y-4">
             <div class="grid grid-cols-1 gap-4 {usesAsrApi ? 'md:grid-cols-3' : 'md:grid-cols-2'}">
               <div>
                 <label for="cfg-asr-provider" class="studio-label">{t('studio.provider', uiLocale)}</label>
@@ -3216,10 +3164,10 @@
           id="settings-proxy"
           onsubmit={event => handleSaveSettings(event, 'proxy')}
           oninput={() => delete sectionFeedback.proxy}
-          class="scroll-mt-4 border border-[var(--ink-primary)] bg-[var(--bg-paper)]"
+          class="scroll-mt-4 min-w-0"
         >
           {@render settingsHeader('proxy', local('YouTube VPS 反风控代理', 'YouTube VPS Anti-Bot Proxy', 'YouTube プロキシ', 'Proxy YouTube', 'Proxy de YouTube', 'YouTube-Proxy'))}
-          <fieldset disabled={savingSection === 'proxy'} class="min-w-0 p-5 space-y-4">
+          <fieldset disabled={savingSection === 'proxy'} class="min-w-0 py-5 space-y-4">
             <div>
               <label for="cfg-proxy" class="studio-label">yt-dlp · {t('studio.url', uiLocale)}</label>
               <input
@@ -3235,7 +3183,7 @@
         </form>
 
         <!-- 4E. YouTube cookies.txt Manager -->
-        <section id="settings-cookies" class="scroll-mt-4 border border-[var(--ink-primary)] bg-[var(--bg-paper)]">
+        <section id="settings-cookies" class="scroll-mt-4 min-w-0">
           <div class="px-5 py-3.5 bg-[var(--bg-inset)] border-b border-[var(--ink-primary)] flex items-center justify-between gap-2">
             <h2 class="font-mono-tab text-[12px] tracking-[0.1em] font-semibold">
               YouTube · {t('studio.cookies', uiLocale)}
@@ -3251,7 +3199,7 @@
               {settings?.hasCookies ? local('Cookies 已配置', 'Cookies configured', 'Cookie 設定済み', 'Cookies configurés', 'Cookies configuradas', 'Cookies eingerichtet') : local('未配置', 'Not configured', '未設定', 'Non configuré', 'Sin configurar', 'Nicht eingerichtet')}
             </span>
           </div>
-          <div class="p-5 space-y-3">
+          <div class="py-5 space-y-3">
             <label for="cookies-txt" class="studio-label">
               {local('粘贴 Netscape 格式的 cookies.txt 内容', 'Paste Netscape-format cookies.txt content', 'Netscape 形式の cookies.txt を貼り付け', 'Coller le contenu de cookies.txt au format Netscape', 'Pegar cookies.txt en formato Netscape', 'cookies.txt im Netscape-Format einfügen')}
             </label>
@@ -3259,9 +3207,16 @@
               id="cookies-txt"
               rows={5}
               bind:value={cookiesInput}
+              autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off"
+              oninput={() => { cookiesError = null; cookiesNotice = null; }}
+              aria-describedby="cookie-preview" aria-invalid={!!cookiesInput && !cookieFile}
               placeholder="# Netscape HTTP Cookie File&#10;.youtube.com	TRUE	/	TRUE	..."
               class="studio-input w-full font-mono-tab text-[12px] py-2"
             ></textarea>
+            <p id="cookie-preview" aria-live="polite" class="text-[13px] [overflow-wrap:anywhere]"
+              class:text-[var(--signal-red)]={!!cookiesInput && !cookieFile}>
+              {cookieFile ? cookieFile.domains.join(' · ') : cookieHint}
+            </p>
             {#if cookiesError}
               <div role="alert" class="border border-[var(--signal-red)] bg-[var(--bg-focus)] px-3.5 py-2 text-[13px] text-[var(--signal-red)]">
                 {cookiesError}
@@ -3276,7 +3231,7 @@
           <div class="px-5 py-3 bg-[var(--bg-focus)] border-t border-[var(--rule-soft)] flex flex-wrap items-center justify-end gap-2.5">
             <button
               type="button"
-              disabled={cookiesBusy}
+              disabled={cookiesBusy || !cookieFile}
               onclick={handleUploadCookies}
               class="min-h-[40px] px-5 bg-[var(--ink-primary)] text-[var(--bg-paper)] hover:bg-[var(--signal-red)] font-mono-tab text-[11px] uppercase tracking-[0.08em] transition-colors duration-[var(--motion-mechanical)] ease-linear"
             >
@@ -3296,13 +3251,13 @@
         </section>
 
         <!-- 4F. Invite Codes & Registered Members -->
-        <section id="settings-invites" class="scroll-mt-4 border border-[var(--ink-primary)] bg-[var(--bg-paper)]">
+        <section id="settings-invites" class="scroll-mt-4 min-w-0">
           <div class="px-5 py-3.5 bg-[var(--bg-inset)] border-b border-[var(--ink-primary)]">
             <h2 class="font-mono-tab text-[12px] tracking-[0.1em] font-semibold">
               {t('studio.invites', uiLocale)} · {t('studio.users', uiLocale)}
             </h2>
           </div>
-          <div class="p-5 space-y-6">
+          <div class="py-5 space-y-6">
             <form onsubmit={handleCreateInvite} class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
               <div>
                 <label for="inv-uses" class="studio-label">{t('studio.maxUses', uiLocale)}</label>
@@ -3456,7 +3411,7 @@
         </section>
 
         <!-- 4G. Language Profiles & Custom Profile Creator -->
-        <section id="settings-profiles" class="scroll-mt-4 border border-[var(--ink-primary)] bg-[var(--bg-paper)]">
+        <section id="settings-profiles" class="scroll-mt-4 min-w-0">
           <div class="px-5 py-3.5 bg-[var(--bg-inset)] border-b border-[var(--ink-primary)] flex flex-wrap items-center justify-between gap-2">
             <h2 class="font-mono-tab text-[12px] tracking-[0.1em] font-semibold">
               {t('studio.profiles', uiLocale)} ({profiles.length})
@@ -3474,7 +3429,7 @@
             </button>
           </div>
 
-          <div class="p-5 space-y-5">
+          <div class="py-5 space-y-5">
             {#if !profileFormOpen && profileError}
               <div role="alert" class="border border-[var(--signal-red)] bg-[var(--bg-focus)] px-3.5 py-2 text-[13px] text-[var(--signal-red)]">
                 {profileError}
@@ -3659,7 +3614,7 @@
                   <div class="space-y-0.5">
                     <div class="flex flex-wrap items-center gap-2">
                       <span class="font-mono-tab font-semibold uppercase">{prof.code}</span>
-                      <span class="font-medium">{prof.name} · {prof.nativeName}</span>
+                      <span class="font-medium">{languageLabel(prof, uiLocale)}</span>
                       {#if isBuiltin}
                         <span class="font-mono-tab text-[10px] uppercase px-1.5 py-0.5 border border-[var(--rule-soft)] text-[var(--ink-secondary)]">
                           {local('内置', 'BUILT-IN', '標準', 'Intégré', 'Integrado', 'Integriert')}
@@ -3721,6 +3676,32 @@
     outline-offset: 1px;
   }
 
+  .studio-tab {
+    min-height: 44px;
+    padding-block: 5px;
+    color: var(--ink-secondary);
+    min-width: 0;
+    overflow-wrap: anywhere;
+    hyphens: none;
+    text-wrap: balance;
+    line-height: 1.3;
+  }
+
+  .studio-tab:hover, .studio-tab[aria-selected="true"] {
+    color: var(--ink-primary);
+    text-decoration: underline;
+    text-underline-offset: 5px;
+  }
+
+  .studio-tab[aria-selected="true"] {
+    font-weight: 700;
+    text-decoration-thickness: 2px;
+  }
+
+  .studio-sources .studio-tab {
+    min-width: 42px;
+  }
+
   .studio-label {
     display: block;
     font-family: var(--font-mono);
@@ -3735,7 +3716,8 @@
     min-height: 40px;
     padding: 0 11px;
     background-color: var(--bg-focus);
-    border: 1px solid var(--rule-soft);
+    border: 0;
+    border-bottom: 1px solid var(--rule-soft);
     color: var(--ink-primary);
     font-size: 14px;
     transition: border-color var(--motion-mechanical) var(--ease-mechanical);
@@ -3753,8 +3735,8 @@
   }
 
   .studio-input:focus {
-    outline: none;
-    border-color: var(--ink-primary);
+    outline: 2px solid var(--ink-primary);
+    outline-offset: 1px;
   }
 
   .studio-check {

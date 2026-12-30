@@ -228,7 +228,7 @@
   function formatSourceAuthor(name: string) {
     const trimmed = name.trim();
     if (!trimmed) return '';
-    // Convert ALL CAPS author strings (e.g. "ULRICH SIEGMUND") to editorial title case, preserving short acronyms like "DW".
+    // Convert ALL CAPS author strings (e.g. "EXAMPLE AUTHOR") to editorial title case, preserving short acronyms like "DW".
     if (trimmed === trimmed.toUpperCase() && trimmed.length > 3) {
       return trimmed
         .split('·')[0]
@@ -320,7 +320,7 @@
       stateLabel = isSelfHost ? `${segmentsLabel} · ${position}` : `第 ${position} 段`;
     }
     const langTag = availableLangs.length > 1 ? `${langShort(getTargetLang(entry))} · ` : '';
-    return langTag + [formatMonthDay(entry.date), typeLabel, stateLabel].join(separator);
+    return langTag + [formatMonthDay(entry.date, isSelfHost ? uiLocale : undefined), typeLabel, stateLabel].join(separator);
   }
 
   function listeningHref(lesson: LessonSummary) {
@@ -361,7 +361,7 @@
   });
 
   const issueLabel = $derived(chrome.formatIssue(issue?.number));
-  const mastheadDate = $derived(formatMastheadDate(issue?.date ?? lessons[0]?.date ?? toLocalYmd(now), displayLang));
+  const mastheadDate = $derived(formatMastheadDate(issue?.date ?? lessons[0]?.date ?? toLocalYmd(now), isSelfHost ? uiLocale : displayLang));
 </script>
 
 <svelte:window
@@ -402,8 +402,8 @@
       </div>
 
       <div class="folio">
-        <span class="folio-date font-de" class:font-target-cjk={isCjk} class:font-target-rtl={isRtl}
-          lang={displayLang} dir={isRtl ? 'rtl' : undefined}>{mastheadDate}</span>
+        <span class="folio-date font-de" class:font-ui-serif={isCjkUi}
+          lang={isSelfHost ? chromeLang : displayLang}>{mastheadDate}</span>
 
         <nav
           aria-label={isSelfHost ? t('nav.primary', uiLocale) : 'Primary Navigation'}
@@ -430,7 +430,7 @@
               }}
               class:font-zh-ui={isCjkUi}
               class:font-mono-tab={!isCjkUi}
-              class="select-compact h-[34px] md:h-[26px] pl-2 pr-6 border border-[var(--rule-soft)] text-[11px] bg-[var(--bg-paper)] text-[var(--ink-primary)] hover:border-[var(--ink-primary)] hover:bg-[var(--bg-inset)] transition-colors duration-[var(--motion-mechanical)] ease-linear"
+              class="select-compact h-[34px] md:h-[26px] pl-2 pr-6 text-[11px] bg-[var(--bg-paper)] text-[var(--ink-primary)] hover:bg-[var(--bg-inset)] transition-colors duration-[var(--motion-mechanical)] ease-linear"
             >
               {#each UI_LOCALES as locale (locale.code)}
                 <option value={locale.code} lang={locale.htmlLang} title={locale.nativeName}>{locale.shortLabel}</option>
@@ -492,7 +492,14 @@
     </header>
 
     {#if !snapshot.initialized && !lessons.length && !needsSetup && !privateLocked}
-      <p role="status" class="font-mono-tab muted p-6">{isSelfHost ? t('common.loading', uiLocale) : 'LOADING…'}</p>
+      <main aria-busy="true">
+        <span role="status" class="sr-only">{isSelfHost ? t('common.loading', uiLocale) : 'LOADING…'}</span>
+        <div class="leads" aria-hidden="true">
+          {#each [0, 1] as _}
+            <div class="lead-col loading-lead"><i></i><i></i><i></i><i></i></div>
+          {/each}
+        </div>
+      </main>
     {:else if needsSetup && (!lessons.length || privateLocked)}
       <main>
         <section class="notice-card" aria-label={chrome.sync.setup}>
@@ -618,14 +625,8 @@
           <!-- Column 1: Vocabulary Review -->
           <div class="lower-col">
             <h3 class:font-ui-serif={isCjkUi} lang={chromeLang}>{isSelfHost ? chrome.sections.vocabulary : 'Vocabulary Review'}</h3>
-            <p class="sub">
-              {#if due.length}
-                {t('today.reviewCounts', studyLocale, { due: reviewDueCount, new: newCount })}
-              {:else}
-                {t('today.noReviews', studyLocale)}
-              {/if}
-            </p>
             {#if due.length}
+              <p class="sub">{t('today.reviewCounts', studyLocale, { due: reviewDueCount, new: newCount })}</p>
               <ul class="dict">
                 {#each preview as entry (entry.id)}
                   {@const vLang = getTargetLang(entry)}
@@ -640,6 +641,8 @@
                 <span>{t('today.startReview', studyLocale)}</span>
                 <span>{due.length} →</span>
               </a>
+            {:else if !vocabulary.length && isSelfHost}
+              <EmptyState message={t('empty.vocab', uiLocale)} actionLabel={t('archive.all', uiLocale)} actionHref="/archive" />
             {:else}
               <EmptyState message={isSelfHost ? t('vocab.reviewComplete', uiLocale) : '今日词条已全部复习'} actionLabel={isSelfHost ? chrome.nav.vocabulary + ' →' : '前往词库 →'} actionHref="/vocabulary" />
             {/if}
@@ -688,8 +691,10 @@
                   {@const eLang = getTargetLang(entry)}
                   {@const eProf = lessonProfile(entry)}
                   <li>
-                    <p>{formatDispatchMeta(entry)}</p>
-                    <a href={buildLessonUrl(entry)} class={targetFontClass(entry)} lang={eLang} dir={eProf.direction}>{cleanTitle(entry)}</a>
+                    <a href={buildLessonUrl(entry)} class="dispatch-link">
+                      <p>{formatDispatchMeta(entry)}</p>
+                      <span class={targetFontClass(entry)} lang={eLang} dir={eProf.direction}>{cleanTitle(entry)}</span>
+                    </a>
                   </li>
                 {/each}
               </ul>
@@ -738,7 +743,7 @@
           href={item.href}
           aria-current={isActive ? 'page' : undefined}
           class:font-mono-tab={!isSelfHost}
-          class="text-[12px] flex items-center justify-center min-h-[calc(var(--mobile-tabbar-h)+var(--safe-bottom))] pb-[env(safe-area-inset-bottom,0px)] border-r border-[var(--ink-primary)] last:border-r-0"
+          class="text-[12px] flex items-center justify-center min-h-[calc(var(--mobile-tabbar-h)+var(--safe-bottom))] pb-[env(safe-area-inset-bottom,0px)] text-center [overflow-wrap:anywhere]"
           class:bg-[var(--ink-primary)]={isActive}
           class:text-[var(--bg-paper)]={isActive}
           class:text-[var(--ink-primary)]={!isActive}
@@ -833,8 +838,7 @@
   .nameplate i { font-weight: 400; font-style: italic; }
 
   .ear {
-    border: 1px solid var(--ink-primary);
-    padding: 9px 12px 10px;
+    padding: 9px 0 10px;
     text-align: center;
     font-size: 14px;
     line-height: 1.45;
@@ -935,6 +939,13 @@
     letter-spacing: 0.06em;
   }
 
+  @media (width < 480px) {
+    .edition-label { display: none; }
+    .edition-tabs { width: 100%; justify-content: space-between; }
+    .edition-tabs button { flex: 1 0 auto; }
+    .edition-bar { padding-block: 3px; }
+  }
+
   .edition-label {
     color: var(--ink-secondary);
   }
@@ -942,17 +953,13 @@
   .edition-tabs {
     display: inline-flex;
     flex-wrap: wrap;
-    border: 1px solid var(--rule-soft);
   }
 
   .edition-tabs button {
-    padding: 3px 10px;
+    min-width: 36px;
+    min-height: 36px;
+    padding-inline: 8px;
     color: var(--ink-secondary);
-    transition: background-color var(--motion-mechanical) linear, color var(--motion-mechanical) linear;
-  }
-
-  .edition-tabs button + button {
-    border-left: 1px solid var(--rule-soft);
   }
 
   .edition-tabs button:hover {
@@ -961,8 +968,9 @@
   }
 
   .edition-tabs button[aria-pressed="true"] {
-    background: var(--ink-primary);
-    color: var(--bg-paper);
+    text-decoration: underline 2px;
+    text-underline-offset: 4px;
+    color: var(--ink-primary);
     font-weight: 600;
   }
 
@@ -1085,6 +1093,13 @@
     position: relative;
     padding: 22px 0 24px;
   }
+
+  .loading-lead { min-height: 340px; }
+  .loading-lead i { display: block; height: 1em; background: var(--rule-soft); opacity: .42; }
+  .loading-lead i:first-child { width: 25%; margin: 0 auto 22px; }
+  .loading-lead i:nth-child(2) { width: 85%; height: 4.5em; margin: 0 auto 28px; }
+  .loading-lead i:nth-child(3) { height: 6em; margin-bottom: 24px; }
+  .loading-lead i:last-child { width: 45%; }
 
   .leads::before {
     content: "";
@@ -1350,10 +1365,6 @@
     margin: 0;
   }
 
-  .news li {
-    padding: 9px 0 11px;
-  }
-
   .news li + li {
     border-top: 1px solid var(--rule-soft);
   }
@@ -1367,7 +1378,7 @@
     hyphens: manual;
   }
 
-  .news li a.font-target-cjk {
+  .news li span.font-target-cjk {
     word-break: auto-phrase;
     hyphens: none;
   }
@@ -1377,6 +1388,9 @@
     color: var(--ink-secondary);
     margin-bottom: 2px;
   }
+
+  .news .dispatch-link { display: block; padding-block: 10px; min-height: 44px; }
+  .news .dispatch-link:hover span { text-decoration: underline; text-underline-offset: 3px; }
 
   .news .all {
     text-align: right;
@@ -1402,7 +1416,7 @@
     }
 
     .sheet {
-      padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 24px;
+      padding: calc(12px + env(safe-area-inset-top, 0px)) 1rem 24px;
     }
 
     .plate {
@@ -1421,7 +1435,7 @@
     }
 
     .ear {
-      padding: 6px 8px;
+      padding: 0;
       font-size: 12px;
     }
 

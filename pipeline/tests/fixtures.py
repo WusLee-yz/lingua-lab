@@ -9,7 +9,7 @@ VID = "aB_012345-6"
 VIDEO = Video(video_id=VID, title="Thema", published=NOW, duration_sec=12.5,
               url=f"https://www.youtube.com/watch?v={VID}")
 TEXT = "Das lässt sich ändern."
-POST = Tweet(id="123", text=TEXT, published=NOW, url="https://x.com/UlrichSiegmund/status/123")
+POST = Tweet(id="123", text=TEXT, published=NOW, url="https://x.com/ExampleAuthor/status/123")
 UNITS = [
     TranscriptUnit(unit_id="u001", start_sec=0.0, end_sec=3.4, text="Das lässt"),
     TranscriptUnit(unit_id="u002", start_sec=3.4, end_sec=4.75, text="sich ändern"),

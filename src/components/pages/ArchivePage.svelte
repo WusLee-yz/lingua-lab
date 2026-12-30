@@ -305,7 +305,7 @@
               {@const sourceBadge = mediaSourceBadge(lesson)}
               <tr class="lesson max-md:min-h-[62px] max-md:px-4 max-md:py-3 max-md:text-[10.5px]">
                 <td class="font-mono-tab text-[12px]">
-                  <time datetime={lesson.date}>{formatMonthDay(lesson.date)}</time>
+                  <time datetime={lesson.date}>{formatMonthDay(lesson.date, isSelfHost ? uiLocale : undefined)}</time>
                 </td>
                 <td class="identifier font-mono-tab text-[12px]">{lesson.id}</td>
                 <td class="headline">
@@ -429,14 +429,12 @@
   .lesson a:focus-visible::after { outline: 1px solid var(--ink-primary); outline-offset: -1px; }
   .example { color: var(--ink-secondary); }
   .lang-pill, .source-pill {
-    padding: 1px 5px;
-    border: 1px solid var(--rule-soft);
+    min-width: 2ch;
     color: var(--ink-secondary);
     letter-spacing: 0.04em;
     line-height: 1.3;
   }
   .lang-pill {
-    border-color: var(--ink-primary);
     color: var(--ink-primary);
     font-weight: 600;
   }
@@ -454,7 +452,6 @@
       border-top: 1px solid var(--ink-primary);
     }
     .types button { min-height: 44px; padding: 0; }
-    .types button + button { border-left: 1px solid var(--ink-primary); }
     table, tbody, tbody tr:first-child { display: block; }
     th.month:first-child:last-child {
       display: grid;

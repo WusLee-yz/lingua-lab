@@ -11,7 +11,7 @@
   },
   "fontFamily": "serif-latin",
   "defaultLevel": "B1-B2",
-  "levels": ["A2", "B1", "B1-B2", "B2", "C1"],
+  "levels": ["A1", "A2", "B1", "B1-B2", "B2", "C1"],
   "captionLangs": ["fr", "fr-FR", "fr-CA", "fr-BE", "fr-CH"],
   "whisperLang": "fr",
   "stripArticlePattern": "^((le|la|les)\\s+|l['’]\\s*)",

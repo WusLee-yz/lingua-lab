@@ -29,7 +29,7 @@ def test_setup_token_persists_until_success(app_factory, caplog):
     token = path.read_text()
     assert len(token) == 32
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
-    assert caplog.text.count(token) == 1
+    assert token not in caplog.text and ".setup_token" in caplog.text
     with api_client(app_factory()) as client:
         for route in ("/api/config", "/api/auth/me"):
             response = client.get(route)
@@ -50,10 +50,11 @@ def test_setup_token_persists_until_success(app_factory, caplog):
     assert app_factory().state.setup_token is None and not path.exists()
 
 
-def test_env_token_and_prechecks_before_hashing(app_factory, monkeypatch):
+def test_env_token_and_prechecks_before_hashing(app_factory, monkeypatch, caplog):
     monkeypatch.setenv("SETUP_TOKEN", "user-provided-token")
     monkeypatch.setenv("ADMIN_USERNAME", "partial-env")
     app = app_factory()
+    assert "user-provided-token" not in caplog.text
     assert not app.state.db.setup_token.exists()
     original = auth.hash_password
     calls = []

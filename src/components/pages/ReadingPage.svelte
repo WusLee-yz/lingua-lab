@@ -384,7 +384,7 @@
   {#if isSelfHost}
     <div class="word-tools flex flex-wrap gap-1.5" role="group" aria-label={t('common.dictionaries', uiLocale)}>
       {#each getDictionaryLinks(item.lemma, targetLang, profile) as link (link.id)}
-        <a class="border border-[var(--rule-soft)] px-2 py-1 text-[11px] hover:bg-[var(--bg-inset)] hover:border-[var(--ink-primary)] transition-colors duration-[var(--motion-mechanical)] ease-linear" href={link.href} target="_blank" rel="noopener noreferrer">↗ {link.label}</a>
+        <a class="inline-flex items-center min-h-[32px] mr-2 text-[12px] text-[var(--ink-secondary)] hover:underline underline-offset-4" href={link.href} target="_blank" rel="noopener noreferrer">↗ {link.label}</a>
       {/each}
     </div>
   {/if}
@@ -440,13 +440,13 @@
                 {@const source = lesson.sourceLabel || formatPlatformLabel(lesson.sourcePlatform, true)}
                 <div class="flex gap-2">
                   <span class="font-zh-ui truncate" title={source}>{source}</span>
-                  <span class="shrink-0">· {formatDotDate(lesson.date)}</span>
+                  <span class="shrink-0">· {formatDotDate(lesson.date, isSelfHost ? uiLocale : undefined)}</span>
                 </div>
                 <div class="truncate" title={lesson.topic}>{isSelfHost ? t('reading.words', uiLocale, { count: lesson.wordCount }) : `${lesson.wordCount} ${wordUnit}`} · {lesson.topic.toUpperCase()}</div>
               {:else}
                 <span class="font-de italic text-[var(--ink-primary)]">{formatSourceAuthor(lesson.sourceName)}</span>
                 · <span class="font-zh-ui">{lesson.sourceLabel || formatPlatformLabel(lesson.sourcePlatform, false)}</span>
-                · {formatDotDate(lesson.date)} · {isSelfHost ? t('reading.words', uiLocale, { count: lesson.wordCount }) : `${lesson.wordCount} ${wordUnit}`} · {lesson.topic.toUpperCase()}
+                · {formatDotDate(lesson.date, isSelfHost ? uiLocale : undefined)} · {isSelfHost ? t('reading.words', uiLocale, { count: lesson.wordCount }) : `${lesson.wordCount} ${wordUnit}`} · {lesson.topic.toUpperCase()}
               {/if}
             </div>
             {#if lesson.sourceUrl}
@@ -622,7 +622,7 @@
   .selfhost .tools { gap: 5px; }
   .selfhost .center-folio { max-width: 30vw; overflow: hidden; }
   .selfhost .center-sec { text-overflow: ellipsis; overflow: hidden; }
-  .selfhost .tool-btn { border: var(--soft-rule); }
+  .selfhost .tool-btn { border: 0; }
   .selfhost .vocab .headword { padding-right: 0; }
   .selfhost .collect { position: static; margin: 0 var(--note-gutter) 10px; }
   .selfhost .word-sheet .collect { margin-inline: 0; }
@@ -719,14 +719,13 @@
   .vocab, .note { border-top: var(--soft-rule); }
   .vocab {
     position: relative;
-    border-left: 3px solid transparent;
-    transition: border-left-color var(--fast), background-color var(--fast);
+    transition: background-color var(--fast);
   }
-  .vocab[data-linked="true"] { background: var(--bg-focus); border-left-color: var(--signal-red); }
+  .vocab[data-linked="true"] { background: var(--bg-focus); }
   .definition {
     display: block;
     width: 100%;
-    padding: 14px var(--note-gutter) 16px calc(var(--note-gutter) - 3px);
+    padding: 14px var(--note-gutter) 16px var(--note-gutter);
     text-align: left;
   }
   .headword { padding-right: 78px; }
@@ -755,8 +754,8 @@
 
   @media (width < 768px) {
     .reader {
-      --gutter: 16px;
-      --note-gutter: 16px;
+      --gutter: 1rem;
+      --note-gutter: 1rem;
       --top-height: calc(44px + env(safe-area-inset-top, 0px));
       --status-height: calc(52px + env(safe-area-inset-bottom, 0px));
       overflow-x: clip;
@@ -780,7 +779,7 @@
     .tool-btn { display: none; }
     .tool-btn.study-btn { display: inline-flex; justify-content: center; min-width: 32px; min-height: 32px; }
     .selfhost .center-folio { flex: 0 1 auto; max-width: 26vw; }
-    .sync { height: 44px; padding-left: 0; border-left: var(--rule); }
+    .sync { height: 44px; padding-left: 0; border-left: 0; }
     .sync :global(> *) { padding-inline: 10px; }
 
     .workspace {
@@ -824,7 +823,7 @@
     .translation .heading { padding: 8px 0; }
     .translation-text { font-size: 15.5px; line-height: 1.75; }
     .translation :global(.m1-spoiler-wrap) { min-height: 44px; }
-    .peek-trigger { min-width: 54px; min-height: 44px; }
+    .peek-trigger { min-width: 54px; min-height: 44px; border: 0; }
     .peek-trigger[data-active="false"]:hover { color: var(--ink-secondary); border-color: var(--rule-soft); }
     .vocab { border-left: 0; }
     .definition { padding: 12px var(--note-gutter) 16px; }

@@ -36,7 +36,7 @@
   import { t, type TranslationKey } from '../../lib/i18n';
   import { getLanguageProfile, getPublication, uiLocaleStore } from '../../lib/languages';
   import {
-    buildLessonUrl, createListViewGuard, loadListViewState, saveListViewState, viewIdentityKey,
+    buildLessonUrl, createListViewGuard, listLanguage, loadListViewState, saveListViewState, viewIdentityKey,
   } from '../../lib/navigation';
   import { getCollocationPair, getTargetLang } from '../../lib/schema-compat';
   import { canFireSingleKey, isProtectedUmlautCombo } from '../../lib/shortcuts';
@@ -79,9 +79,11 @@
       ...allEntries.map((item) => getTargetLang(item)),
     ]),
   ]);
-  const activeLang = $derived(
-    $store.activeLang && availableLangs.includes($store.activeLang) ? $store.activeLang : null,
-  );
+  let languageChosen = $state(false);
+  const activeLang = $derived(listLanguage(
+    $store.activeLang, availableLangs,
+    !languageChosen && selectedId ? $store.vocab.items[selectedId] : undefined,
+  ));
   const { chrome, pageTitle, chromeLang, isCjkUi, isSelfHost } = $derived(getPublication($store.siteConfig, activeLang, uiLocale));
   const showReadingAid = $derived(isSelfHost && $furiganaStore);
   const statuses = $derived({
@@ -166,6 +168,17 @@
   let peekHeld = $state(false);
   let revealed = $state(false);
   let canvas = $state<HTMLDivElement>();
+  // Another tab may delete the current or an upcoming card. A session
+  // check also hides all vocabulary temporarily, so wait for verification.
+  function skipDeletedCards() {
+    if (!queue || !$store.auth.checked || $store.loading) return;
+    while (reviewed < queue.length && !Object.hasOwn($store.vocab.items, queue[reviewed])) {
+      reviewed++;
+      context = answer = peekHeld = revealed = false;
+    }
+  }
+  $effect.pre(skipDeletedCards);
+
   const card = $derived(queue && $store.vocab.items[queue[reviewed]]);
   const currentItem = $derived(queue ? card : entry);
   const targetLang = $derived(currentItem ? getTargetLang(currentItem) : activeLang ?? $store.siteConfig.defaultTargetLang);
@@ -623,7 +636,7 @@
   {@const prof = profileFor(item)}
   {@const ruby = showReadingAid && hasAid}
   {#if availableLangs.length > 1 && !activeLang}
-    <span class="font-mono-tab text-[10px] px-1 border border-[var(--rule-soft)] text-[var(--ink-secondary)] shrink-0">{langShort(itemLang)}</span>
+    <span class="font-mono-tab text-[10px] min-w-[2ch] text-[var(--ink-secondary)] shrink-0">{langShort(itemLang)}</span>
   {/if}
   <span lang={itemLang} class={`${fontClassFor(item)} text-[15px] md:text-[14.5px] truncate`}>{@render readingSurface(item.lemma, ruby ? item : undefined, itemLang)}</span>
   {#if isSelfHost}{@render genderBadge(item.lemma, prof, uiLocale)}{/if}
@@ -774,6 +787,8 @@
             {/if}
           </div>
         {/key}
+      {:else if reviewed < queue.length}
+        <EmptyState message={label('common.loading', '正在加载词库…')} />
       {:else}
         <div class="m-auto text-center max-md:px-[16px] max-md:overflow-y-auto max-md:pb-[env(safe-area-inset-bottom,0px)]">
           <h1 class="font-zh-editorial text-[24px] font-medium">{label('vocab.reviewComplete', '今日到期词条已全部复习完成')}</h1>
@@ -799,13 +814,13 @@
         siteConfig={$store.siteConfig}
         {availableLangs}
         {activeLang}
-        onSelectLang={(lang) => store.setActiveLang(lang)}
+        onSelectLang={(lang) => { languageChosen = true; store.setActiveLang(lang); }}
         onLogout={() => void store.logout()}
         onRetrySync={() => store.retrySync()}
       />
     {/if}
 
-    {#if !mobile.current}
+    {#if !mobile.current && entries.length}
       <div class="toolbar h-[44px] bg-[var(--bg-inset)] border-b border-[var(--ink-primary)] px-5 py-2 flex items-center justify-between gap-3 text-[12px] whitespace-nowrap">
         <div class="flex items-center gap-3 flex-1 min-w-0">
           {@render filterTabs()}
@@ -816,21 +831,21 @@
       </div>
     {/if}
 
-    <main class="grid max-md:flex-1 max-md:min-h-0 max-md:grid-cols-1 max-md:grid-rows-1 md:h-[calc(100vh-var(--topbar-h)-44px)] md:grid-cols-[60%_40%]">
+    <main class:empty-list={!filtered.length} class:no-entries={!entries.length} class="grid max-md:flex-1 max-md:min-h-0 max-md:grid-cols-1 max-md:grid-rows-1 md:h-[calc(100vh-var(--topbar-h)-44px)] md:grid-cols-[60%_40%]">
       <section class="min-h-0 flex-col" class:flex={!mobileDetailOpen} class:hidden={mobileDetailOpen} aria-label={label('vocab.title', '词库索引')}>
-        {#if !mobile.current}
+        {#if !mobile.current && filtered.length}
           <div class="columns shrink-0 h-[32px] bg-[var(--bg-inset)] border-b border-[var(--ink-primary)] font-zh-ui text-[11px]">
             <span>{isSelfHost ? t('vocab.title', uiLocale) : activeLang === 'de' || (availableLangs.length <= 1 && (availableLangs[0] ?? 'de') === 'de') ? '德语词条' : '词条'}</span><span>{label('vocab.meaning', '释义')}</span><span>{label('vocab.nextReview', '下次复习')}</span><span>{label('common.source', '来源')}</span>
           </div>
         {/if}
         <div class="flex-1 overflow-y-auto pb-[calc(72px+env(safe-area-inset-bottom,0px))] md:pb-0" bind:this={list}>
-          {#if mobile.current}
-            <div class="px-[16px] pt-4 grid grid-cols-1 gap-2">
-              {@render studyTools()}
-              {@render reviewButton()}
+          {#if mobile.current && entries.length}
+            <div class="px-4 pt-3 grid grid-cols-1 gap-2">
+              {#if filtered.length || exportResult !== null}{@render studyTools()}{/if}
+              {#if due.length}{@render reviewButton()}{/if}
               {@render searchField()}
             </div>
-            <div bind:this={filters} class="flex gap-2 overflow-x-auto whitespace-nowrap px-[16px] py-2 text-[12px] border-b border-[var(--ink-primary)]">
+            <div bind:this={filters} class="flex gap-2 overflow-x-auto whitespace-nowrap px-4 py-2 text-[12px] border-b border-[var(--ink-primary)]">
               {@render filterTabs()}
             </div>
           {/if}
@@ -841,7 +856,7 @@
             {@const { nativeLang, nativeDir } = nativeAttributes(item)}
             {#if mobile.current}
               {@const today = isCardDue(item.fsrs, now)}
-              <button class="list-row-selectable flex items-center gap-3 w-full min-h-[52px] pl-[13px] pr-[16px] text-left border-b border-[var(--rule-soft)]"
+              <button class="list-row-selectable flex items-center gap-3 w-full min-h-[52px] pl-[calc(1rem-3px)] pr-4 text-left border-b border-[var(--rule-soft)]"
                 data-selected={item.id === selectedId} onclick={() => selectWord(item.id)}>
                 <span class="min-w-0 flex-1">
                   <span class="flex items-baseline gap-2">
@@ -859,7 +874,7 @@
                     <span class="font-mono-tab text-[var(--ink-secondary)]">{formatFsrsInterval(Date.parse(item.fsrs.due) - now.getTime())}</span>
                   {/if}
                   {#each new Set(item.sources.map(ref => ref.lessonType)) as type}
-                    <span class="font-mono-tab text-center text-[11px] w-[18px] border border-[var(--ink-primary)]">{chrome.dispatchShort[type]}</span>
+                    <span class="font-mono-tab text-center text-[11px] w-[18px] text-[var(--ink-secondary)]">{chrome.dispatchShort[type]}</span>
                   {/each}
                 </span>
               </button>
@@ -890,7 +905,7 @@
         </div>
       </section>
 
-      <aside bind:this={inspector} class:hidden={mobile.current && !mobileDetailOpen}
+      <aside bind:this={inspector} class:hidden={mobile.current ? !mobileDetailOpen : !filtered.length}
         class:bg-[var(--bg-focus)]={Boolean(entry)} class:bg-[var(--bg-paper)]={!entry}
         class="md:border-l border-[var(--ink-primary)] overflow-y-auto px-[16px] pt-6 pb-[calc(24px+env(safe-area-inset-bottom,0px))] md:p-6">
         {#if entry && (!mobile.current || mobileDetailOpen)}
@@ -959,6 +974,10 @@
   .vocabulary :global(.m1-dot-bar) { flex-shrink: 0; }
   .aid-toggle[aria-pressed="true"] { background: var(--ink-primary); color: var(--bg-paper); }
   .selfhost .review-tools { gap: 5px; }
+  main.empty-list { grid-template-columns: minmax(0, 1fr); }
+  @media (width >= 768px) {
+    main.no-entries { height: calc(100vh - var(--topbar-h)); }
+  }
   .selfhost .toolbar { overflow-x: auto; }
   .selfhost .toolbar > div:first-child { overflow-x: auto; padding-block: 2px; }
   .selfhost .toolbar .search { flex-shrink: 0; width: clamp(128px, 14vw, 240px); }
@@ -1060,6 +1079,8 @@
     }
     .return-bar > button, .return-bar > div { min-height: 44px; }
     .return-bar :global(a), .return-bar :global(button:not(.aid-toggle)) { min-height: 44px; }
+    .search { border: 0; border-bottom: 1px solid var(--rule-soft); padding-inline: 0; }
+    .search:focus-within { border-color: var(--ink-primary); }
     .start-review:disabled {
       border: 1px solid var(--rule-soft);
       background: var(--bg-paper);

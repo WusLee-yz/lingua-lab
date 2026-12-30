@@ -836,7 +836,7 @@ describe('LoginPage SSR', () => {
     expect(html).toContain('初始设置');
     expect(html).toMatch(/<input[^>]*id="setup-seed-examples"[^>]*name="seedExamples"[^>]*type="checkbox"[^>]*checked/);
     expect(html).toMatch(/<input[^>]*id="setup-token"[^>]*required/);
-    expect(html).toContain('docker compose logs lingualab');
+    expect(html).toContain('docker compose exec -T lingualab cat /data/.setup_token');
     expect(html).toContain('cat .local-*-data/.setup_token');
     expect([...html.matchAll(/id="setup-([^"]+)"/g)].map(match => match[1])).toEqual([
       'target-lang', 'native-lang', 'site-title', 'subtitle', 'seed-examples', 'token', 'token-help', 'username', 'password', 'confirm',
@@ -1113,20 +1113,18 @@ describe('StudioPage SSR', () => {
     }
   });
 
-  it.each(locales)('offers AI configuration from both Import actions in %s even with a stale ready flag', initialLocale => {
+  it.each(locales)('offers AI configuration once on the import form in %s even with a stale ready flag', initialLocale => {
     const props = {
       initialSnapshot: { ...ownerSnapshot, siteConfig: { ...selfhostConfig, hasLlmConfigured: true } }, initialLocale,
       initialSettings: { ...sampleSettings, llmKeyOriginUnknown: true },
     };
     const html = ui.render(ui.StudioPage, { props }).body;
-    expect(html.split(configureAi[initialLocale])).toHaveLength(3);
+    expect(html.split(configureAi[initialLocale])).toHaveLength(2);
     expect(html.split('<form')[1].split('type="submit"')[0]).toContain(configureAi[initialLocale]);
     const ready = ui.render(ui.StudioPage, { props: { ...props, initialSettings: sampleSettings } }).body;
     expect(ready).not.toContain(configureAi[initialLocale]);
-    if (initialLocale === 'en') {
-      expect(html).toMatch(/<button[^>]*type="button"[^>]*>\s*LLM NOT SET\s*<\/button>/);
-      expect(ready).toMatch(/<span[^>]*>\s*LLM READY\s*<\/span>/);
-    }
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*\sdisabled(?=[\s=>])/);
+    expect(ready).not.toMatch(/<button[^>]*type="submit"[^>]*\sdisabled(?=[\s=>])/);
   });
 
   it.each(['queued', 'running', 'succeeded', 'failed'] as const)('keeps the %s result immediately before Queue Import Job', status => {
@@ -1359,15 +1357,14 @@ describe('StudioPage SSR', () => {
     expect(ytHtml).toContain('href="/vocabulary"');
     expect(ytHtml).toContain('href="/grammar"');
     expect(ytHtml).toContain('href="/archive"');
-    expect(ytHtml).toContain('[LLM REQUIRED]');
+    expect(ytHtml).toContain('Configure AI →');
     expect(ytHtml).toContain('id="yt-url"');
-    const sourceTabs = ytHtml.split('sm:grid-cols-5')[1].split('</div>')[0];
+    const sourceTabs = ytHtml.split('studio-sources')[1].split('</div>')[0];
     const buttons = sourceTabs.match(/<button\b[^>]*>/g) ?? [];
     expect(buttons).toHaveLength(5);
     expect(sourceTabs).not.toContain('uppercase');
-    expect(buttons[4]).toContain('last:col-span-2 sm:last:col-span-1');
-    expect(buttons[4]).toContain('last:border-b-0');
-    expect(buttons[1]).toContain('max-sm:[&amp;:nth-child(2n)]:border-r-0');
+    expect(buttons.filter(button => button.includes('aria-selected="true"'))).toHaveLength(1);
+    expect(buttons.every(button => button.includes('role="tab"'))).toBe(true);
     expect(ytHtml).toContain('LIVE JOB QUEUE');
     expect(ytHtml).toContain('job-run-1');
     expect(ytHtml).toContain('href="/reading?id=R-2026-01"');
@@ -1415,7 +1412,8 @@ describe('StudioPage SSR', () => {
       initialSettings: { ...sampleSettings, llmProvider, llmModel: '', hasLlmApiKey: false },
     };
     const imported = ui.render(ui.StudioPage, { props }).body;
-    expect(imported).toContain('LLM READY');
+    expect(imported).toContain('Queue Import Job');
+    expect(imported).not.toMatch(/<button[^>]*type="submit"[^>]*\sdisabled(?=[\s=>])/);
     expect(imported).not.toContain('[LLM REQUIRED]');
 
     const body = ui.render(ui.StudioPage, {
@@ -1483,7 +1481,7 @@ describe('StudioPage SSR', () => {
       },
     }).body;
     expect(subsHtml).toContain('id="src-kind"');
-    expect(subsHtml).toContain('Japanese · 日本語 (ja)');
+    expect(subsHtml).toContain('Japanese · 日本語');
     expect(subsHtml).toContain('Easy German');
     expect(subsHtml).toContain('yt-dlp rate limited');
     expect(subsHtml).toContain('youtube_channel');

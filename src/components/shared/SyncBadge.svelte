@@ -31,13 +31,8 @@
 {#if !auth.checked}
   <span
     lang={language}
-    class="{badgeFont} inline-flex items-center justify-center h-full select-none text-[var(--ink-secondary)]"
-    class:px-3={!compact}
-    class:px-2.5={compact}
-    class:text-[11px]={compact}
-    class:text-[12px]={!compact}
+    class="{badgeFont} sr-only"
   >
-    <span class="led-dot inline-block w-[5px] h-[5px] bg-[var(--sync-idle)] mr-1.5"></span>
     <span>{labels.sync}</span>
   </span>
 {:else if !auth.canWrite}
@@ -116,13 +111,8 @@
   <span
     aria-live="polite"
     lang={language}
-    class="{badgeFont} inline-flex items-center justify-center h-full select-none cursor-default text-[var(--ink-primary)]"
-    class:px-3={!compact}
-    class:px-2.5={compact}
-    class:text-[11px]={compact}
-    class:text-[12px]={!compact}
+    class="{badgeFont} sr-only"
   >
-    <span class="led-dot inline-block w-[5px] h-[5px] bg-[var(--sync-idle)] mr-1.5"></span>
     <span>{labels.sync}</span>
   </span>
 {/if}

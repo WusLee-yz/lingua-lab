@@ -1,5 +1,5 @@
 """Convert validated source groups to contiguous, 1-based lesson segments."""
-from .config import SOURCE_NAME
+from urllib.parse import urlsplit
 from .models import (
     Analysis, CodexListeningAnalysis, CodexReadingAnalysis, LessonContent, ListeningLesson,
     ListeningSegment, ReadingLesson, TranscriptUnit, Tweet, Video,
@@ -51,7 +51,8 @@ def align_segments(lesson_id: str, units: list[TranscriptUnit],
 def build_lesson(lesson_id: str, source: Video | Tweet, units: list[TranscriptUnit],
                  analysis: Analysis) -> LessonContent:
     common = dict(schemaVersion=1, id=lesson_id, date=source.published[:10],
-                  sourceName=SOURCE_NAME, topic=analysis.topic, isExample=False)
+                  sourceName=("@" + urlsplit(source.url).path.split("/")[1]
+                              if isinstance(source, Tweet) and source.source_platform == "X" else "YouTube"), topic=analysis.topic, isExample=False)
     if isinstance(source, Tweet) and isinstance(analysis, CodexReadingAnalysis):
         if source.text != analysis.textDe:
             raise ValueError("reading textDe must equal the original tweet exactly")

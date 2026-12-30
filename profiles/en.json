@@ -8,7 +8,7 @@
   "specialChars": { "lower": [], "upper": [] },
   "fontFamily": "serif-latin",
   "defaultLevel": "B2",
-  "levels": ["A2", "B1", "B1-B2", "B2", "C1", "C2"],
+  "levels": ["A1", "A2", "B1", "B1-B2", "B2", "C1", "C2"],
   "captionLangs": ["en", "en-US", "en-GB", "en-AU", "en-CA"],
   "whisperLang": "en",
   "stripArticlePattern": "^(the|a|an)\\s+",

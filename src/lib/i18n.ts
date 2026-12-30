@@ -14,12 +14,23 @@ export function isUiLocale(value: string | null | undefined): value is UiLocale 
 }
 
 export function resolveUiLocaleFromLang(lang: string | null | undefined): UiLocale | null {
-  const normalized = lang?.trim().toLowerCase();
-  return UI_LOCALES.find(({ code }) => normalized?.startsWith(code))?.code ?? null;
+  const normalized = lang?.trim().toLowerCase().split(/[-_]/)[0];
+  return UI_LOCALES.find(({ code }) => normalized === code)?.code ?? null;
 }
 
 export function uiHtmlLang(locale: UiLocale): string {
   return UI_LOCALES.find(({ code }) => code === locale)?.htmlLang ?? 'en';
+}
+
+export function languageLabel(profile: { code: string; name: string; nativeName: string }, locale: UiLocale): string {
+  const name = profile.nativeName || profile.name;
+  try {
+    const translated = new Intl.DisplayNames([locale], { type: 'language', fallback: 'none' }).of(profile.code);
+    if (translated && translated.localeCompare(name, locale, { sensitivity: 'base' })) return translated + ' · ' + name;
+  } catch {
+    // A custom profile may use a code unknown to Intl.
+  }
+  return name;
 }
 
 let initialDocumentLang: string | undefined;
@@ -73,6 +84,14 @@ export function configureUiLocale(site: Pick<SiteConfig, 'mode' | 'defaultNative
   notify(previous);
 }
 
+// Selecting an explanation language must not replace a manually selected interface.
+export function followNativeLocale(locale: UiLocale): void {
+  if (mode === 'moengine') return;
+  const previous = getUiLocale();
+  defaultLocale = locale;
+  notify(previous);
+}
+
 export function setUiLocale(locale: UiLocale): void {
   if (mode === 'moengine' || !isUiLocale(locale)) return;
   const previous = getUiLocale();
@@ -83,6 +102,15 @@ export function setUiLocale(locale: UiLocale): void {
     // Keep the selection for this session.
   }
   notify(previous);
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', event => {
+    if (mode === 'moengine' || (event.key !== STORAGE_KEY && event.key !== null)) return;
+    const previous = preference ?? defaultLocale;
+    preference = readPreference();
+    notify(previous);
+  });
 }
 
 export function subscribeUiLocale(fn: (locale: UiLocale) => void): () => void {
@@ -404,11 +432,11 @@ const messages = {
   'auth.member': ['成员', 'Member', 'メンバー', 'Membre', 'Miembro', 'Mitglied'],
 
   'studio.title': ['工作室', 'Studio', '管理', 'Studio', 'Estudio', 'Studio'],
-  'studio.import': ['导入', 'Import', 'インポート', 'Importer', 'Importar', 'Importieren'],
+  'studio.import': ['导入', 'Import', 'インポート', 'Importer', 'Importar', 'Import'],
   'studio.jobs': ['任务', 'Jobs', 'ジョブ', 'Tâches', 'Tareas', 'Aufträge'],
   'studio.lessons': ['课程', 'Lessons', '教材', 'Cours', 'Lecciones', 'Lektionen'],
   'studio.sources': ['订阅源', 'Sources', '購読先', 'Sources', 'Fuentes', 'Quellen'],
-  'studio.settings': ['站点设置', 'Site settings', 'サイト設定', 'Paramètres du site', 'Ajustes del sitio', 'Website-Einstellungen'],
+  'studio.settings': ['站点设置', 'Settings', '設定', 'Réglages', 'Ajustes', 'Einstellungen'],
   'studio.profiles': ['语言配置', 'Language profiles', '言語プロファイル', 'Profils linguistiques', 'Perfiles de idioma', 'Sprachprofile'],
   'studio.readingAid': ['读音辅助', 'Reading aid', '読み補助', 'Aide à la lecture', 'Ayuda de lectura', 'Lesehilfe'],
   'studio.dictionaries': ['专属词典', 'Dictionaries', '外部辞書', 'Dictionnaires', 'Diccionarios', 'Wörterbücher'],

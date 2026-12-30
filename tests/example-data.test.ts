@@ -82,7 +82,7 @@ describe('example KV dataset', () => {
     const [article, episode] = index.lessons;
     expect(article.searchText).toBe(reading.textDe);
     expect(article.searchText).toContain('Bürokratieabbau');
-    expect(article.searchText).toContain('Wirtschaftswachstum');
+    expect(article.searchText).toContain('Gartengeräte');
     expect(episode.searchText).toBe(listening.segments.map(segment => segment.textDe).join(' '));
     expect(episode.searchText).toContain('Fachkräftemangel');
     expect(episode.searchText).toContain('Genehmigungsverfahren');

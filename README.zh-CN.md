@@ -115,6 +115,8 @@ chmod 600 .env
 
 保留 `ADMIN_USERNAME` 和 `ADMIN_PASSWORD` 为空即可使用网页初始化向导（可在 `.env` 设置 `SETUP_TOKEN`，或留空让服务端自动生成一次性令牌）。如需跳过向导，请在首次启动前**同时设置** `ADMIN_USERNAME` 与 `ADMIN_PASSWORD`（至少 8 位）。
 
+> **谁能查看课程？** 新站点默认需要登录才能阅读课程、播放音频。个人使用时，首次启动前请在 `.env` 中设置 `PUBLIC_READ=false`。已有站点请在「工作室 → 站点设置」取消勾选「允许访客阅读」并保存。已保存的站点设置优先于环境变量。
+
 ### 2. 启动容器
 
 ```bash
@@ -133,7 +135,7 @@ docker compose --profile https up -d
 
 1. 访问 `http://127.0.0.1:8080/login?mode=setup`（或 HTTPS 域名下的 `/login?mode=setup`）。
 2. 先选择**学习语言**与**母语**，确认报头，保持勾选**自动添加示例课程**即可开箱体验。
-3. 输入 `SETUP_TOKEN`（自动生成时可通过 `docker compose logs lingualab` 私密查看）并创建站长账号。
+3. 输入 `SETUP_TOKEN`（自动生成时可通过 `docker compose exec -T lingualab cat /data/.setup_token` 私密查看）并创建站长账号。
 4. 进入 `/studio → 站点设置` 配置你选择的 AI 提供商与模型，即可在 **导入** 与 **订阅** 中添加个人学习素材。
 
 <details>
@@ -218,7 +220,7 @@ npm run build        # 构建静态产物到 dist/
 cd server
 uv sync
 uv run pytest -v
-DATA_DIR=./data STATIC_DIR=../dist PROFILES_DIR=../profiles uv run lingualab-server
+HOST=127.0.0.1 PUBLIC_READ=false DATA_DIR=./data STATIC_DIR=../dist PROFILES_DIR=../profiles uv run lingualab-server
 ```
 
 更多本地热更新开发（`npm run dev`）、新增语种与测试命令见 [CONTRIBUTING.md](CONTRIBUTING.md)。

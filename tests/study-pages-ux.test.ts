@@ -49,13 +49,20 @@ beforeAll(async () => {
             // Supply the server-side fallback for Svelte's MediaQuery.
             source = source.replace("new MediaQuery('(width < 768px)')", "new MediaQuery('(width < 768px)', true)");
           }
-          // onMount and clicks don't run during SSR. Seed the two review states in a
-          // separate in-memory fixture without changing the normal page or markup.
+          // Seed the link that onMount would consume before rendering the two desktop inspectors.
+          if (path.endsWith('GrammarPage.svelte') || path.endsWith('VocabularyPage.svelte')) {
+            source = source.replace("let selectedId = $state('');",
+              "let selectedId = $state(new URLSearchParams(globalThis.window?.location.search).get('select') || '');");
+          }
+          // onMount, effects and clicks don't run during SSR. Seed the review state
+          // and run the actual queue reconciliation in the in-memory fixture.
           if (suffix === '?review') {
             source = source.replace('  const card = $derived(', `
-              let { flipped = false, shortcut } = $props();
-              queue = due.map(item => item.id);
+              let { flipped = false, shortcut, reviewIds, position = 0 } = $props();
+              queue = reviewIds ?? due.map(item => item.id);
+              reviewed = position;
               if (flipped) showAnswer();
+              skipDeletedCards();
               const card = $derived(`);
             // Drive the real keyboard handler after the review state has initialized.
             source = source.replace('  function keydown(event: KeyboardEvent)', `
@@ -281,7 +288,7 @@ describe.each(UI_LOCALES)('study pages in $nativeName', ({ code, htmlLang }) => 
     expect(german).toContain('ä');
   });
 
-  it('localizes empty libraries and disables empty exports', () => {
+  it('localizes empty libraries and omits irrelevant controls', () => {
     const snapshot = fixture(code);
     snapshot.vocab.items = {};
     snapshot.grammarRules.rules = [];
@@ -292,8 +299,9 @@ describe.each(UI_LOCALES)('study pages in $nativeName', ({ code, htmlLang }) => 
     expectLabels(render('Listening'), code, ['empty.listening']);
     expectLabels(render('Reading', ''), code, ['empty.reading']);
     const vocabulary = render('Vocabulary');
-    expectLabels(vocabulary, code, ['empty.vocab', 'vocab.exportAnki']);
-    expect(vocabulary.match(/<button[^>]*disabled[^>]*>[^<]*<\/button>/g)?.join('')).toContain(t('vocab.exportAnki', code));
+    expectLabels(vocabulary, code, ['empty.vocab']);
+    expect(vocabulary).not.toContain(t('vocab.exportAnki', code));
+    expect(vocabulary).not.toContain(t('vocab.startReview', code));
     expectLabels(render('Today'), code, ['empty.lessons', 'studio.import']);
     snapshot.siteConfig.needsSetup = true;
     expectLabels(render('Today'), code, ['sync.setupTitle', 'auth.setup']);
@@ -344,6 +352,48 @@ describe('front page metadata and study lists', () => {
     snapshot.grammarRules.rules = [];
     expect(pane()).toContain('bg-[var(--bg-paper)]');
     expect(pane()).not.toContain('bg-[var(--bg-focus)]');
+  });
+});
+
+describe('linked study items and synchronized reviews', () => {
+  it('opens cross-language links in the right edition without changing the saved filter', () => {
+    const snapshot = fixture('en');
+    snapshot.activeLang = 'de';
+    const rule = snapshot.grammarRules.rules[0];
+    snapshot.grammarRules.rules.unshift({ ...rule, id: 'de-rule', targetLang: 'de', title: 'German rule' });
+    snapshot.vocab.items.word = { ...entry, id: 'word', targetLang: 'de', lemma: 'German word' };
+    expect(render('Grammar')).toContain('German rule');
+    expect(render('Vocabulary')).toContain('German word');
+    const grammar = render('Grammar', '?select=past');
+    expect(grammar).toContain('Past tense');
+    expect(grammar).not.toContain('German rule');
+    const vocab = render('Vocabulary', '?select=ja%3Aeat');
+    expect(vocab).toContain('I ate bread.');
+    expect(vocab).not.toContain('German word');
+    expect(snapshot.activeLang).toBe('de');
+    snapshot.activeLang = null;
+    expect(render('Grammar', '?select=past')).toContain('German rule');
+    expect(render('Vocabulary', '?select=ja%3Aeat')).toContain('German word');
+  });
+
+  it('skips deleted cards and closes the previous answer before showing the next card', () => {
+    fixture('en');
+    const reviewIds = ['ja:first', 'ja:deleted', entry.id];
+    const review = render('Review', '', { reviewIds, position: 1, flipped: true });
+    expect(review).toContain('03 / 03');
+    expect(review).toContain(t('vocab.showAnswer', 'en'));
+    expect(review).not.toContain('I ate bread.');
+    expect(review).not.toContain(t('vocab.reviewComplete', 'en'));
+    expect(render('Review', '', { reviewIds: ['ja:deleted'] })).toContain(t('vocab.reviewComplete', 'en'));
+  });
+
+  it('waits for account verification before treating hidden cards as deleted', () => {
+    const snapshot = fixture('en');
+    snapshot.auth.checked = false;
+    snapshot.vocab.items = {};
+    const waiting = render('Review', '', { reviewIds: [entry.id] });
+    expect(waiting).toContain(t('common.loading', 'en'));
+    expect(waiting).not.toContain(t('vocab.reviewComplete', 'en'));
   });
 });
 
@@ -505,6 +555,19 @@ describe('profile-driven study aids', () => {
     for (const page of ['Reading', 'Listening', 'Vocabulary', 'Review'] as const) {
       expect(render(page)).not.toContain('aria-keyshortcuts="G"');
     }
+  });
+
+  it.each([false, undefined])('keeps a strict French attempt after reload (saved accent mode %s)', diacriticHint => {
+    const snapshot = languageFixture('fr', 'Un café.', [['un café', '']]);
+    const updatedAt = '2026-12-16T00:00:00Z';
+    snapshot.progress = { ...snapshot.progress, lessons: { L1: {
+      lessonId: 'L1', type: 'listening', completed: false, updatedAt,
+      dictationResults: { 1: { lastInput: 'un cafe', errorCount: 1, passed: false, updatedAt, diacriticHint } },
+    } } };
+    const result = render('Listening', '?id=L1&mode=dictate');
+    expect(result).toContain(t('dictation.diacriticTolerant', 'en'));
+    expect(result).toMatch(/class="proof-token-wrong[^"]*">cafe<\/span>/);
+    expect(result).not.toContain('proof-token-accent');
   });
 
   it('offers accent hints in Spanish dictation', () => {

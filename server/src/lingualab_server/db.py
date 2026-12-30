@@ -250,7 +250,7 @@ def settings(con):
         siteTitle=env("SITE_TITLE", title), siteSubtitle=subtitle,
         defaultTargetLang=target,
         defaultNativeLang=env("DEFAULT_NATIVE_LANG", "zh-CN"),
-        defaultLevel=env("DEFAULT_LEVEL", "B1-B2"), publicRead=enabled("PUBLIC_READ", True),
+        defaultLevel=env("DEFAULT_LEVEL", "B1-B2"), publicRead=enabled("PUBLIC_READ", False),
         allowRegistration=enabled("ALLOW_REGISTRATION"),
         llmProvider=llm_provider,
         llmBaseUrl=_provider_url("llm", llm_provider),

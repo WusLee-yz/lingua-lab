@@ -161,19 +161,20 @@ def test_exact_guid_beats_shared_enclosure(tmp_path, monkeypatch, mock_asr):
 def test_yt_dlp_cookie_writeback_is_isolated(owner_client, monkeypatch, action):
     db = owner_client.app.state.db
     url = "/api/studio/cookies"
-    assert owner_client.post(url, json={"content": "original"}).is_success
+    cookie = "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\ttest\t{}\n"
+    assert owner_client.post(url, json={"content": cookie.format("original")}).is_success
     copies = []
 
     def run(command, **kwargs):
         assert command[command.index("--js-runtimes") + 1] == "node"
         path = Path(command[command.index("--cookies") + 1])
         copies.append(path)
-        assert path != db.cookies and path.read_text() == "original"
+        assert path != db.cookies and path.read_text() == cookie.format("original")
         assert stat.S_IMODE(path.stat().st_mode) == 0o600
         if action == "delete":
             assert owner_client.delete(url).is_success
         else:
-            assert owner_client.post(url, json={"content": "new"}).is_success
+            assert owner_client.post(url, json={"content": cookie.format("new")}).is_success
         path.write_text("stale cookie jar")
         if action == "update":
             raise subprocess.TimeoutExpired(command, 120)
@@ -186,7 +187,7 @@ def test_yt_dlp_cookie_writeback_is_isolated(owner_client, monkeypatch, action):
     else:
         with pytest.raises(asr.AcquisitionError, match="TimeoutExpired"):
             asr._run_yt_dlp(db, {})
-        assert db.cookies.read_text() == "new"
+        assert db.cookies.read_text() == cookie.format("new")
     assert len(copies) == 1 and not copies[0].exists()
 
 

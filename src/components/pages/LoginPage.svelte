@@ -47,7 +47,7 @@
 
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { getUiLocale, isUiLocale, setUiLocale, subscribeUiLocale, t, UI_LOCALES } from '../../lib/i18n';
+  import { languageLabel, getUiLocale, isUiLocale, setUiLocale, subscribeUiLocale, t, UI_LOCALES } from '../../lib/i18n';
   import {
     BUILTIN_LANGUAGE_PROFILES, getPublication, getTargetLanguagePublication, isDefaultSiteTitle, syncUiLocaleToNativeLang,
   } from '../../lib/languages';
@@ -101,7 +101,10 @@
   const hasStarterExample = $derived(STARTER_EXAMPLE_LANGS.has(setupTargetLang.toLowerCase()));
   const setupNativeLang = $derived(setupNativeDraft ?? (siteConfig.defaultNativeLang || 'zh-CN'));
   const setupPublication = $derived(getTargetLanguagePublication(setupTargetLang, profiles));
-  const setupSiteTitle = $derived(setupTitleDraft ?? setupPublication.defaultTitle);
+  const setupSiteTitle = $derived(setupTitleDraft ?? (
+    siteConfig.siteTitle && !isDefaultSiteTitle(siteConfig.siteTitle, profiles)
+      ? siteConfig.siteTitle : setupPublication.defaultTitle
+  ));
 
   const {
     chrome, chromeLang, displayLang, displayDir, isCjkUi, isSelfHost,
@@ -269,7 +272,7 @@
     submitting = true;
     try {
       const seedExamples = Boolean(setupSeedExamples && hasStarterExample);
-      await client.setup({
+      const result = await client.setup({
         username,
         setupToken: setupToken.trim(),
         password: setupPassword,
@@ -280,7 +283,9 @@
       });
       setupToken = '';
       store.broadcastAuthChange();
-      window.location.assign(sanitizeReturnTo(effectiveReturnTo, seedExamples ? '/' : '/studio'));
+      window.location.assign(result.seedWarning
+        ? '/studio?tab=jobs&retryExamples=1&lang=' + encodeURIComponent(setupTargetLang)
+        : sanitizeReturnTo(effectiveReturnTo, seedExamples ? '/' : '/studio'));
     } catch (err) {
       errorKey = authErrorKey(err, 'setup_failed');
     } finally {
@@ -645,7 +650,7 @@
                   >
                     {#each profiles as profile (profile.code)}
                       <option value={profile.code}>
-                        {profile.name} · {profile.nativeName} ({profile.code})
+                        {languageLabel(profile, uiLocale)}
                       </option>
                     {/each}
                   </select>
@@ -670,13 +675,10 @@
                         type="button"
                         onclick={() => changeSetupNative(code)}
                         aria-pressed={setupNativeLang === code}
-                        class="font-mono-tab text-[11px] px-2 py-0.5 border transition-colors duration-[var(--motion-mechanical)] ease-linear"
+                        class="font-mono-tab text-[12px] min-h-[36px] px-2 transition-colors duration-[var(--motion-mechanical)] ease-linear"
                         class:bg-[var(--ink-primary)]={setupNativeLang === code}
                         class:text-[var(--bg-paper)]={setupNativeLang === code}
-                        class:border-[var(--ink-primary)]={setupNativeLang === code}
-                        class:border-[var(--rule-soft)]={setupNativeLang !== code}
                         class:text-[var(--ink-secondary)]={setupNativeLang !== code}
-                        class:hover:border-[var(--ink-primary)]={setupNativeLang !== code}
                       >
                         {code}
                       </button>
@@ -740,7 +742,7 @@
                   />
                   <p id="setup-token-help" class="mt-1.5 text-[12px] leading-relaxed text-[var(--ink-secondary)]">
                     <span class="block">{local('本地', 'Local', 'ローカル', 'En local', 'Local', 'Lokal')} · <code>cat .local-*-data/.setup_token</code></span>
-                    <span class="block">Docker · <code>docker compose logs lingualab</code></span>
+                    <span class="block">Docker · <code>docker compose exec -T lingualab cat /data/.setup_token</code></span>
                   </p>
                 </div>
                 <div>

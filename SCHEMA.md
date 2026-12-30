@@ -356,6 +356,7 @@ Both `server/src/lingualab_server/models.py` (Python/Pydantic) and `src/lib/sche
           "lastInput": "Viele Bürger fragen sich, wie bezahlbare Energie in Zukunft gesichert werden soll.",
           "passed": true,
           "errorCount": 0,
+          "diacriticHint": true,
           "updatedAt": "2026-12-16T08:00:00.000Z"
         }
       },
@@ -458,7 +459,7 @@ Both `server/src/lingualab_server/models.py` (Python/Pydantic) and `src/lib/sche
 
 ### 3.8 Full JSON Export (`FullBackupExport`)
 
-Used by the in-app JSON export/import tool:
+The in-app JSON export uses the following structure. The current web UI only supports export.
 
 ```json
 {
@@ -477,7 +478,7 @@ Used by the in-app JSON export/import tool:
 }
 ```
 
-Legacy backups with `"app": "deutsch-video-lab"` and `"schemaVersion": 1` remain importable.
+Legacy exports can have `"app": "deutsch-video-lab"` and `"schemaVersion": 1`.
 
 ---
 

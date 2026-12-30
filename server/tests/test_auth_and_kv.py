@@ -12,12 +12,12 @@ def test_setup_login_logout_and_config(client: TestClient):
     body = cfg.json()
     assert body["mode"] == "selfhost"
     assert body["needsSetup"] is True
-    assert body["publicRead"] is True
+    assert body["publicRead"] is False
     assert body["allowRegistration"] is False
     assert len(body["profiles"]) == 5
 
     me = client.get("/api/auth/me").json()
-    assert me == {"user": None, "role": "guest", "needsSetup": True, "setupRequiresToken": True, "publicRead": True}
+    assert me == {"user": None, "role": "guest", "needsSetup": True, "setupRequiresToken": True, "publicRead": False}
 
     # Initial owner setup
     res = client.post(
@@ -154,6 +154,8 @@ def test_kv_public_read_optimistic_locking_and_user_isolation(app_factory, tmp_p
         assert w2.status_code == 200
         assert w2.json()["version"] == "2"
 
+        assert guest_tc.get("/api/kv/app/content/index").status_code == 401
+        assert owner_tc.put("/api/studio/settings", json={"publicRead": True}).is_success
         # Guest can read app KV when publicRead=True
         assert guest_tc.get("/api/kv/app/content/index").status_code == 200
         assert guest_tc.get("/api/kv/app/content/index").json()["value"] == {"hello": 4}

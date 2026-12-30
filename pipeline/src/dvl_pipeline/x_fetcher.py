@@ -8,7 +8,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-from .config import Config, X_HANDLE
+from .config import Config
 from .errors import AuthorizationRequiredError, RetryableAcquisitionError
 from .models import Tweet
 
@@ -55,23 +55,29 @@ def is_pure_retweet(tweet: dict) -> bool:
     return bool(re.match(r"^\s*RT\s+@", legacy.get("full_text") or extract_tweet_text(tweet), re.I))
 
 
-def tweet_url(tweet_id: str, handle: str = X_HANDLE) -> str:
+def tweet_url(tweet_id: str, handle: str) -> str:
     return f"https://x.com/{handle}/status/{tweet_id}"
 
 
 def manual_tweet(tweet_id: str, url: str, published: str, text: str) -> Tweet:
     link = urlparse(url)
+    handle = link.path.strip("/").split("/")[0]
+    if not re.fullmatch(r"[A-Za-z0-9_]{1,15}", handle):
+        raise ValueError("Invalid X handle")
     if (link.scheme != "https" or link.hostname not in {"x.com", "twitter.com", "www.x.com"}
-            or link.path.rstrip("/").lower() != f"/{X_HANDLE}/status/{tweet_id}".lower()
+            or link.path.rstrip("/").lower() != f"/{handle}/status/{tweet_id}".lower()
             or is_pure_retweet({"text": text})):
         raise ValueError("Expected an original post and matching X status URL")
-    return Tweet(id=tweet_id, url=tweet_url(tweet_id), published=published, text=text)
+    return Tweet(id=tweet_id, url=tweet_url(tweet_id, handle), published=published, text=text)
 
 
-def normalize_tweet(data: dict, handle: str = X_HANDLE) -> Tweet | None:
+def normalize_tweet(data: dict, handle: str = "") -> Tweet | None:
     legacy = data.get("legacy") or data
     author = data.get("author") or {}
     author_handle = author.get("userName") or author.get("screen_name")
+    handle = handle or str(author_handle or "")
+    if not re.fullmatch(r"[A-Za-z0-9_]{1,15}", handle):
+        return None
     if author_handle and str(author_handle).lower() != handle.lower():
         return None
     text = extract_tweet_text(data)
@@ -121,6 +127,8 @@ def _extract_tweets_list(payload: dict) -> list[dict]:
 
 
 def discover(config: Config) -> list[Tweet]:
+    if not re.fullmatch(r"[A-Za-z0-9_]{1,15}", config.x_handle):
+        raise ValueError("Choose a source with DVL_X_HANDLE before running the X feed.")
     api_key = load_api_key(config.twitterapi_key_file)
     try:
         response = httpx.get(

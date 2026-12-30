@@ -31,7 +31,8 @@ def agent_config(interval_minutes: int = 120, max_items: int = 2) -> dict:
         "StartInterval": interval_minutes * 60,
         "EnvironmentVariables": {"PATH": ":".join(paths), **{
             k: os.environ[k] for k in ("DVL_STATE_DB", "DVL_TWITTERAPI_KEY_FILE",
-                                       "DVL_MAX_DURATION_SEC", "DVL_MIN_DATE")
+                                       "DVL_MAX_DURATION_SEC", "DVL_MIN_DATE",
+                                       "DVL_CHANNEL_ID", "DVL_X_HANDLE", "DVL_APP")
             if k in os.environ}},
         "StandardOutPath": str(logs / "pipeline.log"),
         "StandardErrorPath": str(logs / "pipeline-error.log"),

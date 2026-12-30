@@ -189,7 +189,29 @@ class StudioSettingsUpdate(BaseModel):
 
 
 class CookiesUploadRequest(StrictModel):
-    content: Text
+    content: Text = Field(max_length=262144)
+
+    @field_validator("content")
+    @classmethod
+    def youtube_only(cls, content: str) -> str:
+        lines = content.splitlines()
+        if not lines or lines[0] not in {"# Netscape HTTP Cookie File", "# HTTP Cookie File"}:
+            raise ValueError("invalid_cookie_file")
+        rows = []
+        for line in lines[1:]:
+            if not line.strip() or (line.startswith("#") and not line.startswith("#HttpOnly_")):
+                continue
+            parts = line.removeprefix("#HttpOnly_").split("\t")
+            if (len(parts) != 7 or parts[1] not in {"TRUE", "FALSE"} or not parts[2].startswith("/")
+                    or parts[3] not in {"TRUE", "FALSE"} or not re.fullmatch(r"[0-9]*", parts[4])
+                    or not parts[5] or "\x00" in line):
+                raise ValueError("invalid_cookie_file")
+            if not re.fullmatch(r"\.?([a-z0-9-]+\.)*youtube\.com", parts[0].lower()):
+                raise ValueError("unrelated_cookie_domain")
+            rows.append(line)
+        if not rows:
+            raise ValueError("empty_cookie_file")
+        return "\n".join(["# Netscape HTTP Cookie File", *rows, ""])
 
 
 # ---------------------------------------------------------------------------
@@ -661,6 +683,8 @@ def studio_put_settings(data: StudioSettingsUpdate, db=Depends(database)):
                 raise HTTPException(400, f"unknown_profile: {lang}")
             publication = default_publication_identity(lang, profiles)
             updates["siteSubtitle"] = publication["subtitle"]
+            if lang != cfg["defaultTargetLang"] and updates.get("defaultLevel") not in profiles[lang].levels:
+                updates["defaultLevel"] = profiles[lang].defaultLevel
             if (lang != cfg["defaultTargetLang"] and "siteTitle" not in updates
                     and is_default_site_title(cfg["siteTitle"], profiles)):
                 updates["siteTitle"] = publication["defaultTitle"]

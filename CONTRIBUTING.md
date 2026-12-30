@@ -126,7 +126,7 @@ npm run build
 
 cd server
 uv sync
-DATA_DIR=./data STATIC_DIR=../dist PROFILES_DIR=../profiles uv run lingualab-server
+HOST=127.0.0.1 PUBLIC_READ=false DATA_DIR=./data STATIC_DIR=../dist PROFILES_DIR=../profiles uv run lingualab-server
 ```
 
 You can also create a `.env` file or export `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, etc. before running `uv run lingualab-server`.
@@ -140,6 +140,8 @@ uv run dvl-pipeline --help
 ```
 
 See [pipeline/README.md](pipeline/README.md) for MoEngine pipeline usage.
+
+For the self-hosted server, manage starter lessons in **Studio → Jobs**. For legacy MoEngine demos, use Node 24 and a disposable test account. Preview with `scripts/seed-example.sh --app APP --user USER` or `scripts/clear-example.sh --app APP --user USER`. Both commands refuse to change any collection that differs from the bundled sample. Pause other writers before adding `--apply`. The scripts print the path to a private temporary backup. The CLI cannot update multiple keys atomically.
 
 ---
 

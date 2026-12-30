@@ -3,9 +3,9 @@ and atomic SQLite KV publishing & deletion."""
 from __future__ import annotations
 
 import re
+import sqlite3
 import unicodedata
 from difflib import SequenceMatcher
-from pathlib import Path
 from typing import Any
 
 from . import kv
@@ -514,17 +514,24 @@ def publish_reading(
 ) -> ReadingLesson:
     """Validate and atomically publish a ReadingLesson, grammar rules, and index in one SQLite TX."""
     with db.connect(write=True) as con:
-        existing_index = read_content_index(con)
-        existing_grammar = read_grammar_store(con)
-        rules, resolved = resolve_and_register_rules(
-            existing_grammar, analysis, profile, source.native_lang, is_example=is_example,
-            last_rule_id=_last_rule_id(con),
-        )
-        assert isinstance(resolved, ReadingAnalysis)
-        lesson_id = allocate_lesson_id(con, "reading", existing_index)
-        lesson = build_reading_lesson(lesson_id, source, resolved, profile, is_example=is_example)
-        _commit_lesson_in_tx(con, lesson, rules, existing_index, job_id)
-        return lesson
+        return publish_reading_in_tx(con, source, analysis, profile, is_example=is_example, job_id=job_id)
+
+
+def publish_reading_in_tx(
+    con: sqlite3.Connection, source: RawReadingSource, analysis: ReadingAnalysis, profile: LanguageProfile,
+    *, is_example: bool, job_id: str | None = None,
+) -> ReadingLesson:
+    existing_index = read_content_index(con)
+    existing_grammar = read_grammar_store(con)
+    rules, resolved = resolve_and_register_rules(
+        existing_grammar, analysis, profile, source.native_lang, is_example=is_example,
+        last_rule_id=_last_rule_id(con),
+    )
+    assert isinstance(resolved, ReadingAnalysis)
+    lesson_id = allocate_lesson_id(con, "reading", existing_index)
+    lesson = build_reading_lesson(lesson_id, source, resolved, profile, is_example=is_example)
+    _commit_lesson_in_tx(con, lesson, rules, existing_index, job_id)
+    return lesson
 
 
 def publish_listening(
@@ -539,19 +546,26 @@ def publish_listening(
 ) -> ListeningLesson:
     """Validate and atomically publish a ListeningLesson, grammar rules, and index in one SQLite TX."""
     with db.connect(write=True) as con:
-        existing_index = read_content_index(con)
-        existing_grammar = read_grammar_store(con)
-        rules, resolved = resolve_and_register_rules(
-            existing_grammar, analysis, profile, source.native_lang, is_example=is_example,
-            last_rule_id=_last_rule_id(con),
-        )
-        assert isinstance(resolved, ListeningAnalysis)
-        lesson_id = allocate_lesson_id(con, "listening", existing_index)
-        lesson = build_listening_lesson(
-            lesson_id, source, units, resolved, profile, is_example=is_example
-        )
-        _commit_lesson_in_tx(con, lesson, rules, existing_index, job_id)
-        return lesson
+        return publish_listening_in_tx(con, source, units, analysis, profile, is_example=is_example, job_id=job_id)
+
+
+def publish_listening_in_tx(
+    con: sqlite3.Connection, source: RawListeningSource, units: list[TranscriptUnit],
+    analysis: ListeningAnalysis, profile: LanguageProfile, *, is_example: bool, job_id: str | None = None,
+) -> ListeningLesson:
+    existing_index = read_content_index(con)
+    existing_grammar = read_grammar_store(con)
+    rules, resolved = resolve_and_register_rules(
+        existing_grammar, analysis, profile, source.native_lang, is_example=is_example,
+        last_rule_id=_last_rule_id(con),
+    )
+    assert isinstance(resolved, ListeningAnalysis)
+    lesson_id = allocate_lesson_id(con, "listening", existing_index)
+    lesson = build_listening_lesson(
+        lesson_id, source, units, resolved, profile, is_example=is_example
+    )
+    _commit_lesson_in_tx(con, lesson, rules, existing_index, job_id)
+    return lesson
 
 
 def _extract_owned_media_name(raw_lesson: dict[str, Any] | None) -> str | None:
@@ -570,56 +584,73 @@ def _extract_owned_media_name(raw_lesson: dict[str, Any] | None) -> str | None:
 
 
 def delete_lesson(db: Database, lesson_id: str) -> bool:
-    """Atomically remove a lesson, prune orphaned grammar occurrences/rules, and clean up owned media."""
-    media_to_remove: str | None = None
+    """Remove one lesson and clean up orphaned rules and media."""
     with db.connect(write=True) as con:
-        existing_raw = kv.get(con, f"content/lesson/{lesson_id}")
-        existing_index = read_content_index(con)
-        in_index = any(item.id == lesson_id for item in existing_index.lessons)
-        if existing_raw is None and not in_index:
+        index = read_content_index(con)
+        row = next((item for item in index.lessons if item.id == lesson_id), None)
+        if row is None and kv.get(con, f"content/lesson/{lesson_id}") is None:
             return False
+        media = delete_lessons_in_tx(con, index, {lesson_id}, examples_only=bool(row and row.isExample))
+    unlink_unused_media(db, media)
+    return True
 
-        if existing_raw is not None:
-            media_to_remove = _extract_owned_media_name(existing_raw["value"])
 
-        kv.remove(con, f"content/lesson/{lesson_id}")
+def delete_lessons_in_tx(
+    con: sqlite3.Connection, index: ContentIndex, lesson_ids: set[str], *, examples_only: bool,
+) -> set[str]:
+    """Remove lessons from the caller's locked index and return media candidates."""
+    media: set[str] = set()
+    stamp = now()
+    for lesson_id in lesson_ids:
+        key = f"content/lesson/{lesson_id}"
+        raw = kv.get(con, key)
+        if raw and (name := _extract_owned_media_name(raw["value"])):
+            media.add(name)
+        kv.remove(con, key)
 
-        remaining = [item for item in existing_index.lessons if item.id != lesson_id]
-        stamp = now()
+    if lesson_ids:
+        remaining = [item for item in index.lessons if item.id not in lesson_ids]
         updated_index = ContentIndex(
             schemaVersion=2,
             updatedAt=stamp,
-            currentIssue=_compute_current_issue(remaining, existing_index.currentIssue),
+            currentIssue=_compute_current_issue(remaining, index.currentIssue),
             lessons=remaining,
         )
         kv.put(con, INDEX_KEY, updated_index.to_dict())
 
-        grammar = read_grammar_store(con)
-        kept_rules: list[GrammarRule] = []
-        for rule in grammar.rules:
-            rule.occurrences = [o for o in rule.occurrences if o.lessonId != lesson_id]
-            if rule.occurrences or (rule.drills and not rule.isExample):
-                kept_rules.append(rule)
-        updated_grammar = GrammarRulesStore(
-            schemaVersion=2,
-            updatedAt=stamp,
-            rules=kept_rules,
-        )
+    grammar = read_grammar_store(con)
+    kept: list[GrammarRule] = []
+    for rule in grammar.rules:
+        before = len(rule.occurrences)
+        rule.occurrences = [o for o in rule.occurrences if o.lessonId not in lesson_ids]
+        if not rule.occurrences:
+            # Starter lessons can reuse an existing real rule. Never prune it on example cleanup.
+            if examples_only and rule.isExample:
+                continue
+            if not examples_only and before and (rule.isExample or not rule.drills):
+                continue
+        kept.append(rule)
+    if lesson_ids or len(kept) != len(grammar.rules):
+        updated_grammar = GrammarRulesStore(schemaVersion=2, updatedAt=stamp, rules=kept)
         kv.put(con, GRAMMAR_KEY, updated_grammar.to_dict())
+    return media
 
-        # Only unlink media if no other remaining lesson references it.
-        if media_to_remove:
-            target_url = f"/api/media/{media_to_remove}"
-            for item in remaining:
-                if item.type == "listening":
-                    other = kv.get(con, f"content/lesson/{item.id}")
-                    if other and (other["value"].get("media") or {}).get("audioUrl") == target_url:
-                        media_to_remove = None
-                        break
 
-    if media_to_remove:
-        media_root = db.media.resolve()
-        candidate: Path = (db.media / media_to_remove).resolve()
-        if candidate.parent == media_root and candidate.is_file():
-            candidate.unlink(missing_ok=True)
-    return True
+def unlink_unused_media(db: Database, candidates: set[str]) -> None:
+    """After commit, recheck under the writer lock so a concurrent seed cannot lose its WAV."""
+    if not candidates:
+        return
+    with db.connect(write=True) as con:
+        unused = {f"/api/media/{name}": name for name in candidates}
+        for row in read_content_index(con).lessons:
+            if row.type != "listening":
+                continue
+            raw = kv.get(con, f"content/lesson/{row.id}")
+            if raw:
+                url = (raw["value"].get("media") or {}).get("audioUrl")
+                if isinstance(url, str):
+                    unused.pop(url, None)
+        for name in unused.values():
+            path = db.resolve_media_path(name)
+            if path is not None:
+                path.unlink(missing_ok=True)

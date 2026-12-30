@@ -34,14 +34,16 @@ export function formatMastheadDateDe(dateStr: string): string {
 }
 
 /** e.g. "2026-12-16" -> "16.12.2026" */
-export function formatDotDate(dateStr: string): string {
+export function formatDotDate(dateStr: string, locale?: string): string {
+  if (locale) return localizedDate(dateStr, locale, { year: 'numeric', month: '2-digit', day: '2-digit' });
   const [y, m, d] = dateStr.split('-');
   if (!y || !m || !d) return dateStr;
   return `${d}.${m}.${y}`;
 }
 
 /** e.g. "2026-12-16" -> "12.16" (Archive column) */
-export function formatMonthDay(dateStr: string): string {
+export function formatMonthDay(dateStr: string, locale?: string): string {
+  if (locale) return localizedDate(dateStr, locale, { month: '2-digit', day: '2-digit' });
   const [, m, d] = dateStr.split('-');
   if (!m || !d) return dateStr;
   return `${m}.${d}`;

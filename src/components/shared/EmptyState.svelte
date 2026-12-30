@@ -10,7 +10,7 @@
 </script>
 
 <!-- §4.7 Rule 2: Zero illustrations, zero motivational copy; single mono line + single action -->
-<div class="py-10 px-4 flex items-center justify-between gap-4 border-t border-b border-[var(--rule-soft)]">
+<div class="py-6 px-4 flex flex-wrap items-center justify-between gap-4">
   <span class="font-mono-tab text-[12px] text-[var(--ink-secondary)] tracking-[0.02em]">
     {message}
   </span>
