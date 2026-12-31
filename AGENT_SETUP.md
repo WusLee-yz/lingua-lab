@@ -32,24 +32,24 @@ For that prompt, the location and initial materials are already settled. Use the
 
 ## Step 2 — Exact setup commands
 
-Choose one path. The examples use Japanese (`ja`), Chinese explanations (`zh-CN`) and `N3-N2`. Substitute the learner's choices. For a new custom language, use its own data directory but temporarily set `DEFAULT_TARGET_LANG=en`. First-owner setup requires an existing profile.
+Choose one path. The examples use Japanese (`ja`), Chinese explanations (`zh-CN`) and `N3-N2`. Substitute the learner's choices. One site can hold multiple languages. First-owner setup requires an existing profile. For a new custom language, explain the temporary English selection, use `DEFAULT_TARGET_LANG=en` and leave starter lessons unchecked. Add the requested profile after sign-in.
 
 ### Path A — Local host (Mac, Linux or WSL)
 
-Use Node.js 24+, npm, Python 3.13+ and uv. Install FFmpeg for audio work. Run from the repository root in a private terminal. Read the one-time token from the private data directory.
+Before starting a server, look for a running site, the previous launch command, `DATA_DIR`, `data/app.db`, older `.local-*-data/app.db` folders and Compose volumes. Reuse the original installation and its data. If several sites match, ask which one to open. If an existing site unexpectedly asks for setup, stop and verify the directory, port and volume before creating an account.
+
+For a fresh local site, use the same `data/` directory as the README. Run from the repository root with Node.js 24+, npm, Python 3.13+ and uv. Check for FFmpeg before processing audio. Keep the terminal running.
 
 ```bash
 npm ci && npm run build
-(cd server && uv sync)
 umask 077
-HOST=127.0.0.1 PORT=8080 PUBLIC_READ=false \
-DATA_DIR=./.local-ja-data STATIC_DIR=./dist PROFILES_DIR=./profiles \
+HOST=127.0.0.1 PORT=8080 PUBLIC_READ=false ALLOW_REGISTRATION=false \
 SITE_TITLE="日本語ラボ" DEFAULT_TARGET_LANG=ja DEFAULT_NATIVE_LANG=zh-CN \
 DEFAULT_LEVEL=N3-N2 \
-  server/.venv/bin/lingualab-server
+  uv run --project server --frozen lingualab-server
 ```
 
-Use `DATA_DIR=./.local-<lang>-data` per language and a free port per running instance. Keep the process running. For an existing README installation, reuse its `./data` directory and the README startup command. If a learner wants imports, configure their chosen provider in Studio.
+Use a free port. Pass user-supplied values as literal environment variables, never as shell code. After setup the site remembers the title and language choices. For the default installation, restart from the same directory with `uv run --project server --frozen lingualab-server`. Include any nondefault port, data path and other launch options in the restart instructions for that installation. If a learner wants imports, configure their chosen provider in Studio.
 
 - **Claude Code / Codex CLI** run `claude -p` (`LLM_PROVIDER=claude`) or `codex exec` (`LLM_PROVIDER=codex`) using the host login. Leave `LLM_MODEL` empty for your CLI's default, or enter a model explicitly.
 - **API providers** support `LLM_PROVIDER=openai` (OpenAI / DeepSeek / OpenRouter / Groq / xAI / etc.), `LLM_PROVIDER=anthropic` (native Claude API), and `LLM_PROVIDER=gemini` (native Gemini API). Enter the model name, base URL, and key privately under **Studio → Settings**. See [LLM providers](SELF_HOSTING.md#5-llm-providers).
@@ -85,7 +85,7 @@ BIND_HOST=127.0.0.1
 
 ### Wait for either path
 
-In a second Bash terminal, use the actual base URL, including the HTTPS domain for secure cookies. The API examples use curl and jq. Wait for HTTP 200 and `ok: true`. If the check fails, diagnose before continuing.
+In a second Bash terminal, use the actual base URL, including the HTTPS domain for secure cookies. The API examples use curl and jq. For browser setup, you can also check the responses with Python if jq is unavailable. Wait for HTTP 200 and `ok: true`. If the check fails, diagnose before continuing.
 
 ```bash
 BASE=http://127.0.0.1:8080
@@ -97,10 +97,12 @@ curl -fsS "$BASE/api/config" | jq '{needsSetup,siteTitle,publicRead,allowRegistr
 
 **For the README prompt, use the browser.** Check `needsSetup` first.
 
-- **New site.** Send the actual `/login?mode=setup` link. Explain how to view the one-time token privately in the configured `<DATA_DIR>/.setup_token`, via `docker compose exec -T lingualab cat /data/.setup_token` in the Compose directory, or in the configured `SETUP_TOKEN` location. Give only the method for this installation. Show how to confirm the study language, explanation language and site title, keep starter lessons checked when available, and enter the token, username and password (at least eight characters) in the browser. Wait for the learner to finish. They only need to tell you they are done.
+- **New site.** Send the actual `/login?mode=setup` link. Explain how to view the one-time token privately in the configured `<DATA_DIR>/.setup_token`, via `docker compose exec -T lingualab cat /data/.setup_token` in the Compose directory, or in the configured `SETUP_TOKEN` location. Give only the method for this installation. Show how to confirm the study language, explanation language and site title, keep starter lessons checked when available for their chosen language, and enter the token, username and password (at least eight characters) in the browser. Wait for the learner to finish. They only need to tell you they are done.
 - **Existing site.** Send the actual `/login` link. Skip owner setup and preserve the library.
 
-**After sign-in, teach one short exercise in chat.** Verify which lessons are available. For English, walk through **Today → Ten Quiet Minutes → Dictate**. Have the learner play a sentence, type it and check it. Mention replay, shadowing and retelling. For reading, open an article in their study language, select an underlined word, save it and show where to review vocabulary and grammar. If examples are missing, explain **Studio → Jobs → Example lessons**. Only English has a listening demo. For a language with no examples, explain how to create the first lesson in Step 4. Never claim to have opened an unverified lesson.
+For a new local site that uses a token file, tell the learner how to open a second terminal on their system. Give a single copyable command that works from any directory, using the actual shell-quoted absolute path. For example, on a Mac, press ⌘ Space, open Terminal and run `cat '/absolute/path/to/lingua-lab/data/.setup_token' && echo`. The final newline keeps the shell prompt separate from the token. Have them paste only the token into the browser. Never request its value or a screenshot.
+
+**After sign-in, teach one short exercise in chat.** Verify which lessons are available. For English, use the **Dictation** link under **Ten Quiet Minutes** on **Today** so they can listen before seeing the transcript. Starter material is fixed even if the learner selected a beginner level. Have them listen, type the words they can catch and check the result. Accept a few words on a first attempt. Mention replay, shadowing and retelling. For reading, open an article in their study language, select an underlined word, save it and show where to review vocabulary and grammar. If examples are missing, explain **Studio → Jobs → Example lessons**. Only English has a listening demo. For a language with no examples, explain how to create the first lesson in Step 4. Never claim to have opened an unverified lesson.
 
 **Alternative API setup for users who request it.** Use a private interactive Bash session. Keep the same shell for Steps 3–5. Every write needs `X-LinguaLab-Request: 1`. Setup and login set the `lingualab_session` cookie. Store it only in a temporary file outside the repository.
 
@@ -120,8 +122,8 @@ api() {
 For first setup only, set `TOKEN` on the server host. If configured explicitly, use `read -rs -p 'Setup token: ' TOKEN`. Otherwise choose the command for your path.
 
 ```bash
-# Path A
-TOKEN=$(<./.local-ja-data/.setup_token)
+# Path A, from the project root. Use the server’s actual data directory.
+TOKEN=$(<"${DATA_DIR:-./data}/.setup_token")
 ```
 
 ```bash
@@ -155,7 +157,7 @@ If setup returns a seedWarning, the owner account is active. Retry adding the mi
 
 ### Custom language only
 
-For targets outside `de`, `en`, `ja`, `fr`, `es`, check `GET /api/profiles` first. If absent, adapt this complete Italian example and create the profile automatically. Use a lowercase code, include the chosen level in `levels`, and adapt the script, segmentation, captions, speech language and grammar hints.
+For targets outside `de`, `en`, `ja`, `fr`, `es`, check `GET /api/profiles` first. If absent, guide the signed-in owner through adding it in Studio. Use the following API example only for an authorized API session. Use a lowercase code, include the chosen level in `levels`, and adapt the script, segmentation, captions, speech language and grammar hints.
 
 ```bash
 api POST /api/studio/profiles --data-binary @- <<'JSON'
@@ -239,5 +241,5 @@ Finish with a short, reusable guide in the learner’s language, directly in cha
 Give the working directory, exact stop and restart steps for this installation, and the data directory or volume to back up. Omit secrets from commands. Distinguish closing a browser, closing the assistant or terminal, and stopping the site. If the process depends on this session, say so and give a way to start it independently. Local checks pause during sleep or shutdown. A separate, running server can continue. Tailor the following details to the actual setup.
 
 - **Friends** — In **Studio → Settings → Invite Codes & Members**, choose max uses and expiry, create an invite, and share `/login#invite=<code>` privately. Friends need a reachable site URL.
-- **Local** — Stop with Ctrl+C in the server terminal. Restart with the same Path A launch command and data directory.
+- **Local** — Explain how to stop the actual process. Give a single restart command starting with `cd` and the quoted absolute project path. To back up, stop the site and copy the entire data directory to a private location outside the repository. On restart, confirm the same `instanceId` and `needsSetup: false` before resuming.
 - **Docker** — Use `docker compose stop` and `docker compose up -d`. With Caddy use `docker compose --profile https stop` and `docker compose --profile https up -d`. Keep the data volume.

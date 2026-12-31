@@ -26,6 +26,8 @@ type SettingsSectionId = 'site' | 'llm' | 'asr' | 'proxy';
 type CompiledModule = {
   render: (component: unknown, options?: { props?: Record<string, unknown> }) => { body: string };
   LoginPage: unknown;
+  InvalidToken: unknown;
+  MismatchedPasswords: unknown;
   StudioPage: unknown;
   ProfileForm: unknown;
   SettingsDrafts: unknown;
@@ -95,6 +97,8 @@ beforeAll(async () => {
         "export { syncUiLocaleToNativeLang } from '../../lib/languages';",
         "export { default as LoginPage, consumeInvite, sanitizeReturnTo, resolveInitialLoginMode } from './LoginPage.svelte';",
         "export { formatInspectionDuration, collectCompletedJobLessons, retryErrorKey } from './StudioPage.svelte';",
+        "export { default as InvalidToken } from './LoginPage.svelte?token';",
+        "export { default as MismatchedPasswords } from './LoginPage.svelte?mismatch';",
         "export { default as ProfileForm } from './StudioPage.svelte?profile';",
         "export { default as SettingsDrafts } from './StudioPage.svelte?drafts';",
         "export { default as PresetClicks } from './StudioPage.svelte?presets';",
@@ -115,6 +119,10 @@ beforeAll(async () => {
         builder.onLoad({ filter: /\.svelte$/ }, ({ path, suffix }) => {
           let source = readFileSync(path, 'utf8');
           // Seed UI states that normally require events, without exposing draft secrets as page props.
+          if (suffix === '?token' || suffix === '?mismatch') {
+            const key = suffix === '?token' ? 'invalid_setup_token' : 'password_mismatch';
+            source = source.replace('let signedOut =', `errorKey = '${key}'; let signedOut =`);
+          }
           if (suffix === '?profile') {
             source = source.replace('let profileFormOpen = $state(false)', 'let profileFormOpen = $state(true)')
               .replace('let profileError = $state<string | null>(null)', "let profileError = $state('Invalid profile code')");
@@ -838,6 +846,7 @@ describe('LoginPage SSR', () => {
     expect(html).toMatch(/<input[^>]*id="setup-token"[^>]*required/);
     expect(html).toContain('docker compose exec -T lingualab cat /data/.setup_token');
     expect(html).toContain('按助手给出的方法查看令牌');
+    expect(html).toMatch(/<button[^>]*lang="zh-CN"[^>]*aria-pressed="true"[^>]*>中文<\/button>/);
     expect(html).toContain('cat data/.setup_token');
     expect(html).not.toContain('cat .local-*-data/.setup_token');
     expect([...html.matchAll(/id="setup-([^"]+)"/g)].map(match => match[1])).toEqual([
@@ -847,6 +856,22 @@ describe('LoginPage SSR', () => {
     expect(html).toContain(`value="${title}"`);
     expect(html).toContain(`>${subtitle}</output>`);
     expect(html).not.toContain('role="tablist"');
+  });
+
+  it.each([
+    ['InvalidToken', 'token', '初始化令牌无效。'],
+    ['MismatchedPasswords', 'confirm', '两次输入的密码不一致。'],
+  ] as const)('puts the %s message beside the invalid field', (variant, field, message) => {
+    const html = ui.render(ui[variant], {
+      props: { initialLocale: 'zh', initialSnapshot: {
+        initialized: true, auth: guestAuth, siteConfig: { ...selfhostConfig, needsSetup: true },
+      } },
+    }).body;
+    const group = html.split(`id="setup-${field}"`)[1].split('</div>')[0];
+    expect(group).toContain('aria-invalid="true"');
+    expect(group).toContain('aria-describedby="setup-error');
+    expect(group).toContain(message);
+    expect(html.match(/role="alert"/g)).toHaveLength(1);
   });
 
   it('mentions English fallback for an unsupported explanation language during setup', () => {
@@ -1298,9 +1323,10 @@ describe('StudioPage SSR', () => {
       },
     }).body;
     const row = html.split('id="cfg-native"')[1].split('id="cfg-level"')[0];
-    const presets = [...row.matchAll(/<button[^>]*type="button"[^>]*aria-pressed="(true|false)"[^>]*>\s*([\w-]+)\s*<\/button>/g)];
-    expect(presets.map(m => m[2])).toEqual(['zh-CN', 'en', 'ja', 'fr', 'es', 'de', 'ko']);
-    expect(presets.filter(m => m[1] === 'true').map(m => m[2])).toEqual(['es']);
+    const presets = [...row.matchAll(/<button[^>]*lang="([^"]+)"[^>]*aria-pressed="(true|false)"[^>]*>\s*([^<]+)<\/button>/g)];
+    expect(presets.map(m => m[1])).toEqual(['zh-CN', 'en', 'ja', 'fr', 'es', 'de', 'ko']);
+    expect(presets.map(m => m[3].trim())).toEqual(['中文', 'English', '日本語', 'Français', 'Español', 'Deutsch', '한국어']);
+    expect(presets.filter(m => m[2] === 'true').map(m => m[1])).toEqual(['es']);
   });
 
   it('places language and level before the editable title and fixed subtitle', () => {
@@ -1483,6 +1509,36 @@ describe('StudioPage SSR', () => {
     expect(html).toMatch(/<span lang="ja" dir="ltr"[^>]*font-target font-target-cjk[^>]*>東京の朝/);
     expect(html).toMatch(/<span lang="ko" dir="ltr"[^>]*font-target font-target-cjk[^>]*>아침/);
     expect(html).toMatch(/<span lang="ar" dir="rtl"[^>]*font-target font-target-rtl[^>]*>صباح/);
+  });
+
+  it.each(locales)('requires AI for new subscriptions in %s, but still allows pausing', initialLocale => {
+    const props = {
+      initialSnapshot: ownerSnapshot, initialLocale, initialTab: 'subscriptions',
+      initialSources: [...sampleSources, { ...sampleSources[0], id: 'paused', enabled: false }],
+    };
+    const html = ui.render(ui.StudioPage, { props }).body.replace(/<!--.*?-->/gs, '');
+    expect(html.split(configureAi[initialLocale])).toHaveLength(2);
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*\sdisabled(?=[\s=>])/);
+    const buttons = [...html.matchAll(/<button([^>]*)>([^<]*)<\/button>/g)];
+    const runs = buttons.filter(m => m[2].trim() === t('studio.run', initialLocale));
+    expect(runs).toHaveLength(2);
+    for (const run of runs) expect(run[1]).toMatch(/\sdisabled(?=[\s=>])/);
+    if (initialLocale === 'en') {
+      expect(buttons.find(m => m[2].trim() === 'Disable')?.[1]).not.toMatch(/\sdisabled(?=[\s=>])/);
+      expect(buttons.find(m => m[2].trim() === 'Enable')?.[1]).toMatch(/\sdisabled(?=[\s=>])/);
+    }
+    const ready = ui.render(ui.StudioPage, { props: { ...props, initialSettings: sampleSettings } }).body;
+    expect(ready).not.toContain(configureAi[initialLocale]);
+    expect(ready).not.toMatch(/<button[^>]*type="submit"[^>]*\sdisabled(?=[\s=>])/);
+  });
+
+  it.each(['en', 'ja', 'ko'])('selects only available examples for the %s learner', defaultTargetLang => {
+    const html = ui.render(ui.StudioPage, { props: {
+      initialSnapshot: { ...ownerSnapshot, siteConfig: { ...selfhostConfig, defaultTargetLang } },
+      initialTab: 'jobs', initialLocale: 'en',
+    } }).body;
+    const checked = [...html.matchAll(/<input[^>]*type="checkbox"[^>]*value="([^"]+)"[^>]*\schecked\b/g)];
+    expect(checked.map(m => m[1])).toEqual(defaultTargetLang === 'ko' ? [] : [defaultTargetLang]);
   });
 
   it('renders Subscriptions, Jobs & Lessons, and Settings & Access tabs completely', () => {

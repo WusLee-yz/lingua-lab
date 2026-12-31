@@ -23,7 +23,7 @@
   import { onMount, tick } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { genderBadge, readingSurface } from './ListeningPage.svelte';
-  import EmptyState from '../shared/EmptyState.svelte';
+  import EmptyState, { privateSitePrompt } from '../shared/EmptyState.svelte';
   import M1Spoiler from '../shared/M1Spoiler.svelte';
   import ShortcutModal from '../shared/ShortcutModal.svelte';
   import SyncBadge from '../shared/SyncBadge.svelte';
@@ -53,6 +53,7 @@
 
   const store = getLabStore();
   const uiLocale = $derived($uiLocaleStore);
+  const accessPrompt = $derived(privateSitePrompt($store, uiLocale));
   const identityKey = $derived(viewIdentityKey($store.auth));
   const mobile = new MediaQuery('(width < 768px)');
   const noteId = $props.id();
@@ -889,7 +890,9 @@
             {/if}
           {:else}
             <div class="empty">
-              {#if !ready && !(isSelfHost && $store.initialized)}
+              {#if accessPrompt}
+                <EmptyState {...accessPrompt} />
+              {:else if !ready && !(isSelfHost && $store.initialized)}
                 <EmptyState message={label('common.loading', '正在加载词库…')} />
               {:else if !entries.length}
                 <EmptyState message={label('empty.vocab', '词库暂无词条')} actionLabel={label('archive.all', '浏览课程')} actionHref="/archive" />

@@ -399,6 +399,7 @@
 
       <div class="folio">
         <span class="folio-date font-de" class:font-ui-serif={isCjkUi}
+          title={isSelfHost && issue?.date ? t('today.issueDate', uiLocale) : undefined}
           lang={isSelfHost ? chromeLang : displayLang}>{mastheadDate}</span>
 
         <nav
@@ -580,7 +581,8 @@
           <article class="lead-col">
             <p class="kicker" class:font-ui-serif={isCjkUi} lang={chromeLang}>{isSelfHost ? chrome.sections.listening : 'Listening'}</p>
             {#if listening}
-              {@const copy = listeningLeadCopy(listening)}
+              {@const showExercise = isSelfHost && listening.isExample}
+              {@const copy = showExercise ? '' : listeningLeadCopy(listening)}
               {@const lLang = getTargetLang(listening)}
               {@const lProf = lessonProfile(listening)}
               {@const lFont = targetFontClass(listening)}
@@ -589,7 +591,12 @@
               </h2>
               <p class="by" class:font-target-cjk={lProf.fontFamily === 'serif-cjk'}
                 class:not-italic={lProf.fontFamily === 'serif-cjk' || isCjkUi} lang={lLang}>{formatListeningByline(listening)}</p>
-              {#if copy}
+              {#if showExercise}
+                <p class="copy no-dropcap" class:font-ui-serif={isCjkUi} lang={chromeLang}>
+                  {t('today.tryDictation', uiLocale)}
+                  <a class="underline underline-offset-4" href={listeningHref(listening) + '&mode=dictate'}>{t('listening.dictation', uiLocale)} →</a>
+                </p>
+              {:else if copy}
                 <p class={`copy ${lFont}`} class:no-dropcap={lProf.fontFamily === 'serif-cjk'} lang={lLang} dir={lProf.direction}>{copy}</p>
               {:else}
                 <p class="copy empty-copy" aria-hidden="true"></p>

@@ -325,6 +325,9 @@ describe('M1 text mask', () => {
     expect(html).toMatch(/<span class="hidden md:inline"[^>]*>H · PEEK<\/span>/);
     expect(html).toContain(`<span class="md:hidden">${visible ? 'HIDE' : 'PEEK'}</span>`);
     expect(html).toContain(`data-revealed="${visible}"`);
+    const content = html.match(/<div class="m1-spoiler-content"[^>]*>/)?.[0];
+    expect(content).toContain(`aria-hidden="${!visible}"`);
+    expect(content?.includes(' inert')).toBe(!visible);
     expect(html).toMatch(/font-zh-ui[^>]*>中文译文/);
     expect(html.match(/m1-dot-bar/g)).toHaveLength(2);
     expect(html).toContain('width: 72%');
@@ -830,6 +833,9 @@ describe('target-language publication controls', () => {
     const html = setupFrontPage(true, true);
     for (const label of ['日本語ラボ', '第001号', '日本語精読・精聴ジャーナル', '初始设置', '创建站长账号', '東京の朝', '京都の夜',
       '精读', '精听', '词库复习', '语法聚焦', '学习记录 · 14天', '最近课程']) expect(html).toContain(label);
+    expect(html).not.toContain('星が輝く。');
+    expect(html).toContain('mode=dictate');
+    expect(html).toContain(t('today.tryDictation', 'zh'));
     expect(html).not.toContain('Stale subtitle');
     expect(html).toMatch(/folio-date[^>]*lang="zh-CN"[^>]*>2026年/);
     expect(html.indexOf('setup-strip')).toBeGreaterThan(html.indexOf('class="double'));

@@ -281,7 +281,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import TopNav from '../shared/TopNav.svelte';
   import { inspectCookieFile } from '../../lib/cookie-file';
-  import { languageLabel, resolveUiLocaleFromLang, getUiLocale, subscribeUiLocale, t } from '../../lib/i18n';
+  import { languageLabel, NATIVE_LANG_PRESETS, resolveUiLocaleFromLang, getUiLocale, subscribeUiLocale, t } from '../../lib/i18n';
   import { BUILTIN_LANGUAGE_PROFILES, getPublication } from '../../lib/languages';
   import { getLabStore, type LabSnapshot } from '../../lib/sync-store';
   import type {
@@ -328,7 +328,6 @@
   const sync = $derived(snap.sync);
   const profiles = $derived(siteConfig.profiles?.length ? siteConfig.profiles : BUILTIN_LANGUAGE_PROFILES);
   const builtinCodes = new Set(BUILTIN_LANGUAGE_PROFILES.map(p => p.code.toLowerCase()));
-  const NATIVE_LANG_PRESETS = ['zh-CN', 'en', 'ja', 'fr', 'es', 'de', 'ko'] as const;
   const lessons = $derived(
     [...snap.contentIndex.lessons].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)),
   );
@@ -458,13 +457,9 @@
   const srcLevels = $derived(srcProfile.levels.length ? srcProfile.levels : ['A1', 'A2', 'B1', 'B1-B2', 'B2', 'C1', 'C2']);
 
   // Jobs & Lessons state
-  let exampleLangs = $state<Record<string, boolean>>({
-    de: true,
-    en: true,
-    ja: true,
-    fr: true,
-    es: true,
-  });
+  let retryExampleLang = $state<string>();
+  const defaultExampleLang = $derived(retryExampleLang ?? siteConfig.defaultTargetLang);
+  let exampleLangs = $derived(builtinCodes.has(defaultExampleLang) ? [defaultExampleLang] : []);
   let examplesBusy = $state(false);
   let confirmClearExamples = $state(false);
   let examplesNotice = $state<string | null>(null);
@@ -901,8 +896,8 @@
     const params = new URLSearchParams(window.location.search);
     if (params.get('retryExamples') === '1') {
       const seedLang = params.get('lang');
-      if (seedLang && Object.hasOwn(exampleLangs, seedLang)) {
-        for (const code of Object.keys(exampleLangs)) exampleLangs[code] = code === seedLang;
+      if (seedLang && builtinCodes.has(seedLang)) {
+        retryExampleLang = seedLang;
         params.delete('lang');
       }
       examplesError = local(
@@ -974,11 +969,20 @@
     tabs[next].click();
   }
 
+  let returnToSources = $state(false);
+
   async function jumpToLlmSettings() {
+    returnToSources = activeTab === 'subscriptions';
     tabOverride = 'settings';
     await tick();
     document.getElementById('settings-llm')?.scrollIntoView();
     document.getElementById('cfg-llm-provider')?.focus({ preventScroll: true });
+  }
+
+  async function returnFromLlmSettings() {
+    tabOverride = returnToSources ? 'subscriptions' : 'import';
+    await tick();
+    document.getElementById(returnToSources ? 'src-kind' : 'imp-target-lang')?.focus();
   }
 
   async function handleInspectYouTube() {
@@ -1116,6 +1120,7 @@
   // ---- Tab 2: Subscriptions handlers ----
   async function handleCreateSource(event: SubmitEvent) {
     event.preventDefault();
+    if (!hasLlmConfigured) return jumpToLlmSettings();
     srcError = null;
     srcNotice = null;
     const client = store.getSelfHostClient();
@@ -1200,10 +1205,7 @@
   async function handleSeedExamples() {
     const client = store.getSelfHostClient();
     if (!client) return;
-    const selected = Object.entries(exampleLangs)
-      .filter(([, checked]) => checked)
-      .map(([code]) => code);
-    if (!selected.length) {
+    if (!exampleLangs.length) {
       examplesError = local('请至少勾选一种示例语言。', 'Select at least one language to seed.', '言語を選んでください。', 'Choisissez au moins une langue.', 'Elige al menos un idioma.', 'Wähle mindestens eine Sprache.');
       return;
     }
@@ -1211,7 +1213,7 @@
     examplesError = null;
     examplesNotice = null;
     try {
-      const res = await client.studio.seedExamples({ languages: selected });
+      const res = await client.studio.seedExamples({ languages: exampleLangs });
       await store.refreshContent();
       const ids = res.seeded.join(', ');
       examplesNotice = ids
@@ -1590,10 +1592,12 @@
         {#if section === 'llm' && hasLlmConfigured}
           <button
             type="button"
-            onclick={() => tabOverride = 'import'}
+            onclick={returnFromLlmSettings}
             class="font-mono-tab text-[12px] underline underline-offset-4 hover:text-[var(--signal-red)]"
           >
-            {local('返回导入素材 →', 'Return to Import →', 'インポートに戻る →', 'Retour à l’importation →', 'Volver a importar →', 'Zurück zum Import →')}
+            {returnToSources
+              ? local('返回订阅源 →', 'Return to Sources →', '購読先に戻る →', 'Retour aux sources →', 'Volver a las fuentes →', 'Zurück zu den Quellen →')
+              : local('返回导入素材 →', 'Return to Import →', 'インポートに戻る →', 'Retour à l’importation →', 'Volver a importar →', 'Zurück zum Import →')}
           </button>
         {/if}
       {:else if feedback}
@@ -1944,7 +1948,7 @@
                 <div>
                   <label for="imp-native-lang" class="studio-label">{t('studio.nativeLang', uiLocale)}</label>
                   <datalist id="native-languages">
-                    {#each NATIVE_LANG_PRESETS as code}
+                    {#each NATIVE_LANG_PRESETS as { code } (code)}
                       <option value={code}>{new Intl.DisplayNames([uiLocale], { type: 'language' }).of(code)}</option>
                     {/each}
                   </datalist>
@@ -2432,7 +2436,7 @@
               <div>
                 <label for="src-native" class="studio-label">{t('studio.nativeLang', uiLocale)}</label>
                 <datalist id="source-languages">
-                  {#each NATIVE_LANG_PRESETS as code}
+                  {#each NATIVE_LANG_PRESETS as { code } (code)}
                     <option value={code}>{new Intl.DisplayNames([uiLocale], { type: 'language' }).of(code)}</option>
                   {/each}
                 </datalist>
@@ -2448,11 +2452,11 @@
               </div>
               <div>
                 <label for="src-maxdur" class="studio-label">{local('最大时长（秒）', 'Max Duration (sec)', '最長時間（秒）', 'Durée maximale (s)', 'Duración máxima (s)', 'Maximale Dauer (s)')}</label>
-                <input id="src-maxdur" type="number" min="0" bind:value={srcMaxDuration} placeholder="900" class="studio-input w-full font-mono-tab" />
+                <input id="src-maxdur" type="number" min="1" max="86400" bind:value={srcMaxDuration} placeholder="900" class="studio-input w-full font-mono-tab" />
               </div>
               <div>
                 <label for="src-interval" class="studio-label">{local('检查周期（小时）', 'Check Interval (hrs)', '確認間隔（時間）', 'Intervalle (h)', 'Intervalo (h)', 'Prüfintervall (h)')}</label>
-                <input id="src-interval" type="number" min="1" bind:value={srcIntervalHours} placeholder="24" class="studio-input w-full font-mono-tab" />
+                <input id="src-interval" type="number" min="1" max="720" step="any" bind:value={srcIntervalHours} placeholder="24" class="studio-input w-full font-mono-tab" />
               </div>
             </div>
 
@@ -2467,11 +2471,16 @@
               </div>
             {/if}
 
-            <div class="flex justify-end">
+            <div class="flex flex-wrap items-center justify-end gap-x-4">
+              {#if !hasLlmConfigured}
+                <button type="button" onclick={jumpToLlmSettings} class="min-h-[42px] text-[13px] font-medium underline underline-offset-4">
+                  {configureAiLabel}
+                </button>
+              {/if}
               <button
                 type="submit"
-                disabled={srcSubmitting}
-                class="min-h-[42px] px-6 bg-[var(--ink-primary)] text-[var(--bg-paper)] hover:bg-[var(--signal-red)] font-mono-tab text-[12px] uppercase tracking-[0.08em] transition-colors duration-[var(--motion-mechanical)] ease-linear"
+                disabled={srcSubmitting || !hasLlmConfigured}
+                class="min-h-[42px] px-6 bg-[var(--ink-primary)] text-[var(--bg-paper)] enabled:hover:bg-[var(--signal-red)] disabled:bg-[var(--bg-focus)] disabled:text-[var(--ink-secondary)] disabled:cursor-not-allowed font-mono-tab text-[12px] uppercase tracking-[0.08em] transition-colors duration-[var(--motion-mechanical)] ease-linear"
               >
                 {srcSubmitting ? t('common.saving', uiLocale) : local('添加订阅源', 'Add Subscription', '購読先を追加', 'Ajouter une source', 'Añadir fuente', 'Quelle hinzufügen')}
               </button>
@@ -2531,17 +2540,17 @@
                   <div class="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      disabled={busy}
+                      disabled={busy || (!source.enabled && !hasLlmConfigured)}
                       onclick={() => handleToggleSource(source)}
-                      class="min-h-[36px] px-3 border border-[var(--ink-primary)] font-mono-tab text-[11px] uppercase tracking-[0.06em] hover:bg-[var(--bg-inset)] transition-colors duration-[var(--motion-mechanical)] ease-linear"
+                      class="min-h-[36px] px-3 border border-[var(--ink-primary)] font-mono-tab text-[11px] uppercase tracking-[0.06em] disabled:bg-[var(--bg-focus)] disabled:text-[var(--ink-secondary)] disabled:cursor-not-allowed enabled:hover:bg-[var(--bg-inset)] transition-colors duration-[var(--motion-mechanical)] ease-linear"
                     >
                       {source.enabled ? local('停用', 'Disable', '無効にする', 'Désactiver', 'Desactivar', 'Deaktivieren') : local('启用', 'Enable', '有効にする', 'Activer', 'Activar', 'Aktivieren')}
                     </button>
                     <button
                       type="button"
-                      disabled={busy}
+                      disabled={busy || !hasLlmConfigured}
                       onclick={() => handleRunSource(source)}
-                      class="min-h-[36px] px-3 bg-[var(--ink-primary)] text-[var(--bg-paper)] hover:bg-[var(--signal-red)] font-mono-tab text-[11px] uppercase tracking-[0.06em] transition-colors duration-[var(--motion-mechanical)] ease-linear"
+                      class="min-h-[36px] px-3 bg-[var(--ink-primary)] text-[var(--bg-paper)] disabled:bg-[var(--bg-focus)] disabled:text-[var(--ink-secondary)] disabled:cursor-not-allowed enabled:hover:bg-[var(--signal-red)] font-mono-tab text-[11px] uppercase tracking-[0.06em] transition-colors duration-[var(--motion-mechanical)] ease-linear"
                     >
                       {t('studio.run', uiLocale)}
                     </button>
@@ -2606,7 +2615,7 @@
             <div class="flex flex-wrap gap-3">
               {#each BUILTIN_LANGUAGE_PROFILES as prof (prof.code)}
                 <label class="inline-flex items-center gap-2 py-2 cursor-pointer text-[13px]">
-                  <input type="checkbox" bind:checked={exampleLangs[prof.code]} class="studio-check" />
+                  <input type="checkbox" value={prof.code} bind:group={exampleLangs} class="studio-check" />
                   <span>{languageLabel(prof, uiLocale)}</span>
                 </label>
               {/each}
@@ -2905,20 +2914,21 @@
                 <label for="cfg-native" class="studio-label">{t('studio.nativeLang', uiLocale)}</label>
                 <input id="cfg-native" type="text" bind:value={cfgDefaultNativeLang} class="studio-input w-full" />
                 <div class="flex flex-wrap gap-1.5 mt-2">
-                  {#each NATIVE_LANG_PRESETS as code (code)}
+                  {#each NATIVE_LANG_PRESETS as { code, nativeName } (code)}
                     <button
                       type="button"
+                      lang={code}
                       onclick={() => {
                         cfgDefaultNativeLang = code;
                         delete sectionFeedback.site;
                       }}
                       aria-pressed={cfgDefaultNativeLang === code}
-                      class="font-mono-tab text-[12px] min-h-[36px] px-2 transition-colors duration-[var(--motion-mechanical)] ease-linear"
+                      class="text-[13px] min-h-[36px] px-2 transition-colors duration-[var(--motion-mechanical)] ease-linear"
                       class:bg-[var(--ink-primary)]={cfgDefaultNativeLang === code}
                       class:text-[var(--bg-paper)]={cfgDefaultNativeLang === code}
                       class:text-[var(--ink-secondary)]={cfgDefaultNativeLang !== code}
                     >
-                      {code}
+                      {nativeName}
                     </button>
                   {/each}
                 </div>

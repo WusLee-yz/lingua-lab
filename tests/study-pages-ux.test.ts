@@ -271,7 +271,7 @@ describe.each(UI_LOCALES)('study pages in $nativeName', ({ code, htmlLang }) => 
     expectLabels(dictate, code, ['listening.placeholder', 'listening.check', 'listening.dictation']);
     expectWordTools(dictate);
     expectLabels(render('Listening', '?id=L1&mode=shadow'), code, ['listening.replay', 'listening.next']);
-    expectLabels(render('Listening', '?id=L1&mode=retell'), code, ['listening.showAnswer', 'listening.solution']);
+    expectLabels(render('Listening', '?id=L1&mode=retell'), code, ['listening.showAnswer', 'listening.solution', 'listening.checkedThisSession']);
     ui.setFuriganaEnabled(false);
     expect(render('Listening')).not.toContain('<ruby>');
 
@@ -313,6 +313,24 @@ describe.each(UI_LOCALES)('study pages in $nativeName', ({ code, htmlLang }) => 
 });
 
 describe('front page metadata and study lists', () => {
+  it.each(['Reading', 'Listening', 'Vocabulary', 'Grammar', 'Archive'] as const)(
+    'offers a return link on private %s pages without hiding public lessons', page => {
+      const snapshot = fixture('en');
+      const loginUrl = '/login?return_to=%2F' + page.toLowerCase();
+      snapshot.siteConfig.publicRead = false;
+      snapshot.auth = { ...snapshot.auth, role: 'guest', canWrite: false, authStatus: 'guest', loginUrl };
+      snapshot.lessons = {};
+      snapshot.contentIndex.lessons = [];
+      snapshot.vocab.items = {};
+      snapshot.grammarRules.rules = [];
+      const html = render(page);
+      expectLabels(html, 'en', ['sync.signInTitle', 'auth.login']);
+      expect(html).toContain(`href="${loginUrl}"`);
+      snapshot.siteConfig.publicRead = true;
+      expect(render(page)).not.toContain(t('sync.signInTitle', 'en'));
+    },
+  );
+
   it.each([
     ['zh', '3 个重点词', '3 段'], ['en', '3 key terms', '3 segments'], ['ja', '重要単語 3語', '3区間'],
     ['fr', '3 mots clés', '3 segments'], ['es', '3 palabras clave', '3 segmentos'], ['de', '3 Schlüsselwörter', '3 Abschnitte'],

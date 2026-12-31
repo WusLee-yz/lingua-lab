@@ -9,6 +9,11 @@ export const UI_LOCALES: ReadonlyArray<{ code: UiLocale; shortLabel: string; nat
   { code: 'de', shortLabel: 'DE', nativeName: 'Deutsch', htmlLang: 'de' },
 ];
 
+export const NATIVE_LANG_PRESETS = [
+  ...UI_LOCALES.map(({ htmlLang: code, nativeName }) => ({ code, nativeName })),
+  { code: 'ko', nativeName: '한국어' },
+];
+
 export function isUiLocale(value: string | null | undefined): value is UiLocale {
   return UI_LOCALES.some(({ code }) => code === value);
 }
@@ -191,6 +196,12 @@ const messages = {
   'today.featured': ['今日头条', 'Featured lessons', '今日のおすすめ', 'Cours à la une', 'Lecciones destacadas', 'Empfohlene Lektionen'],
   'today.startReading': ['进入精读', 'Start reading', '精読を始める', 'Lire', 'Empezar a leer', 'Lesen starten'],
   'today.startListening': ['进入精听', 'Start listening', '精聴を始める', 'Écouter', 'Empezar a escuchar', 'Hören starten'],
+  'today.tryDictation': [
+    '先听一句，写下听到的词，再核对原文。', 'Listen to one sentence, write what you hear, then check the transcript.',
+    '一文ずつ聞き取り、聞こえた言葉を書いてから原文と比べましょう。', 'Écoutez une phrase, écrivez ce que vous entendez, puis comparez avec le texte.',
+    'Escucha una frase, escribe lo que oyes y compara tu respuesta con el texto.', 'Hör dir einen Satz an, schreib mit und vergleiche mit dem Original.',
+  ],
+  'today.issueDate': ['出版日期', 'Issue date', '発行日', 'Date de parution', 'Fecha de publicación', 'Erscheinungsdatum'],
   'today.resume': ['续听', 'Resume', '続きを聴く', 'Reprendre', 'Continuar', 'Fortsetzen'],
   'today.reviewAndArchive': ['复习与归档', 'Review and archive', '復習とアーカイブ', 'Révision et archives', 'Repaso y archivo', 'Wiederholung und Archiv'],
   'today.reviewCounts': [
@@ -281,6 +292,7 @@ const messages = {
   ],
   'listening.accuracy': ['正确率', 'Accuracy', '正答率', 'Précision', 'Precisión', 'Trefferquote'],
   'listening.answer': ['你的答案', 'Your answer', 'あなたの解答', 'Votre réponse', 'Tu respuesta', 'Deine Antwort'],
+  'listening.checkedThisSession': ['本轮已查看', 'Viewed this session', '今回確認した解答', 'Vues cette session', 'Vistas en esta sesión', 'In dieser Runde angesehen'],
   'listening.solution': ['参考答案', 'Model answer', '解答例', 'Réponse type', 'Respuesta modelo', 'Musterlösung'],
   'listening.showAnswer': ['显示答案', 'Show answer', '答えを表示', 'Afficher la réponse', 'Mostrar respuesta', 'Antwort anzeigen'],
   'listening.complete': ['完成精听', 'Finish listening', 'リスニングを完了', 'Terminer l’écoute', 'Finalizar la escucha', 'Hörübung abschließen'],
