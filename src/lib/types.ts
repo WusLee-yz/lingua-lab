@@ -136,6 +136,7 @@ export interface YouTubeInspectResult {
 
 export interface JobRecord {
   id: string;
+  sourceId?: string;
   kind: string;
   status: 'queued' | 'running' | 'succeeded' | 'failed';
   progressMessage: string;

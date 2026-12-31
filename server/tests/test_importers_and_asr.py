@@ -471,6 +471,14 @@ def test_normalize_youtube_channel_handle_and_url():
         == "https://www.youtube.com/@akane_japanese/videos"
     )
     assert normalize_youtube_channel_url("UC1234567890123456789012") == "UC1234567890123456789012"
-    for bad in ("", "https://evil.example/@creator", "@bad/path", "https://youtu.be/dQw4w9WgXcQ"):
+    base = "https://www.youtube.com"
+    channel = "UC1234567890123456789012"
+    assert normalize_youtube_channel_url(f"{base}/channel/{channel}/videos?si=share") == channel
+    assert normalize_youtube_channel_url(f"{base}/feeds/videos.xml?channel_id={channel}") == channel
+    assert normalize_youtube_channel_url(f"{base}/@%E6%97%A5%E8%AA%9E") == f"{base}/@日語/videos"
+    assert normalize_youtube_channel_url(f"{base}/@Example/shorts/") == f"{base}/@Example/shorts"
+    assert normalize_youtube_channel_url(f"{base}/playlist?si=share&list=PL_0") == f"{base}/playlist?list=PL_0"
+    for bad in ("", "https://evil.example/@creator", "@bad/path", "https://youtu.be/dQw4w9WgXcQ",
+                f"{base}/watch?v=abcdefghijk", f"{base}/shorts/abcdefghijk", f"{base}/playlist"):
         with pytest.raises(ValueError):
             normalize_youtube_channel_url(bad)

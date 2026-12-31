@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
 
-from .asr import AsrProvider, build_asr
+from .asr import AcquisitionError, AsrProvider, MissingCaptions, build_asr
 from .config import redact_secrets, subscription_poll_seconds
 from .db import Database, now, settings
 from .importers import (
@@ -24,7 +24,7 @@ from .importers import (
     import_web,
     import_youtube,
 )
-from .llm import Analyzer, build_analyzer
+from .llm import AnalysisError, Analyzer, build_analyzer
 from .models import (
     GrammarRulesStore,
     ListeningAnalysis,
@@ -34,8 +34,8 @@ from .models import (
 )
 from .processor import (
     align_segments,
-    publish_listening,
-    publish_reading,
+    publish_listening_in_tx,
+    publish_reading_in_tx,
     read_grammar_store,
     validate_passage,
 )
@@ -53,6 +53,7 @@ def row_to_job(row: sqlite3.Row | dict[str, Any]) -> dict[str, Any]:
     return {
         "id": data["id"],
         "kind": data["kind"],
+        **({"sourceId": data["source_id"]} if data.get("source_id") else {}),
         "status": data["status"],
         "progressMessage": data["progressMessage"],
         "targetLang": data["targetLang"],
@@ -117,6 +118,15 @@ def _load_catalog(db: Database) -> GrammarRulesStore:
         return read_grammar_store(con)
 
 
+def _record_source_item(con: sqlite3.Connection, item: tuple[str, str] | None) -> None:
+    # Commit the deduplication marker and its lesson together, even across restarts.
+    if item is not None:
+        con.execute(
+            "INSERT INTO processed_source_items(source_id, item_id, processed_at) VALUES (?, ?, ?)",
+            (*item, now()),
+        )
+
+
 def _analyze_and_publish_reading(
     db: Database,
     source: RawReadingSource,
@@ -124,6 +134,7 @@ def _analyze_and_publish_reading(
     analyzer: Analyzer,
     *,
     job_id: str,
+    source_item: tuple[str, str] | None = None,
     max_retries: int = 2,
 ) -> None:
     feedback = ""
@@ -135,7 +146,9 @@ def _analyze_and_publish_reading(
             # Verify vocab/grammar spans against the original text before touching SQLite.
             check_copy = analysis.model_copy(update={"text": source.text})
             validate_passage(check_copy, profile.wordSegmentation)
-            publish_reading(db, source, analysis, profile, job_id=job_id)
+            with db.connect(write=True) as con:
+                publish_reading_in_tx(con, source, analysis, profile, is_example=False, job_id=job_id)
+                _record_source_item(con, source_item)
             return
         except ValueError as exc:
             last_exc = exc
@@ -150,6 +163,7 @@ def _analyze_and_publish_listening(
     analyzer: Analyzer,
     *,
     job_id: str,
+    source_item: tuple[str, str] | None = None,
     max_retries: int = 2,
 ) -> None:
     feedback = ""
@@ -161,7 +175,11 @@ def _analyze_and_publish_listening(
         )
         try:
             align_segments("EP-00", source.units, analysis, profile)
-            publish_listening(db, source, source.units, analysis, profile, job_id=job_id)
+            with db.connect(write=True) as con:
+                publish_listening_in_tx(
+                    con, source, source.units, analysis, profile, is_example=False, job_id=job_id,
+                )
+                _record_source_item(con, source_item)
             return
         except ValueError as exc:
             last_exc = exc
@@ -215,11 +233,24 @@ def _run_source_job(
 
     _set_progress(db, job_id, f"Checking subscription {source['name']}...")
     candidates = discover_source_items(source, db, cfg, limit=5)
-    new_items = [item for item in candidates if item["item_id"] not in seen][:3]
+    new_items = []
+    for item in candidates:
+        if item["item_id"] not in seen:
+            seen.add(item["item_id"])
+            new_items.append(item)
 
+    missing_captions: list[str] = []
+    failures: list[str] = []
+    # Limit potentially billable transcription/analysis to three items per check.
+    remaining = 3
+    kind = source["kind"]
     for idx, item in enumerate(new_items, 1):
-        _set_progress(db, job_id, f"Importing item {idx}/{len(new_items)}: {item['title'][:60]}")
-        kind = source["kind"]
+        if not remaining:
+            break
+        remaining -= 1
+        marker = (source_id, item["item_id"])
+        detail = f"{idx}/{len(new_items)}: {item['title'][:60]}"
+        _set_progress(db, job_id, f"Importing item {detail}")
         limit = source["maxDurationSec"]
         if kind in {"youtube_channel", "podcast_rss"}:
             try:
@@ -237,10 +268,27 @@ def _run_source_job(
                     )
                 if listening is not None:
                     check_duration(listening.duration_sec, limit, units=listening.units)
-                    _analyze_and_publish_listening(db, listening, profile, analyzer, job_id=job_id)
+                    _set_progress(db, job_id, f"Analyzing item {detail}")
+                    _analyze_and_publish_listening(
+                        db, listening, profile, analyzer, job_id=job_id, source_item=marker,
+                    )
             except DurationExceeded:
-                # Remember the skipped item so it cannot starve later candidates.
-                pass
+                with db.connect(write=True) as con:
+                    _record_source_item(con, marker)
+            except MissingCaptions:
+                # No ASR or analysis ran. Keep looking within the five recent uploads.
+                missing_captions.append(item["item_id"])
+                remaining += 1
+            except AcquisitionError as exc:
+                if kind != "youtube_channel":
+                    raise
+                failures.append(f"{item['item_id']}: {exc}")
+            except AnalysisError as exc:
+                if kind != "youtube_channel":
+                    raise
+                # Stop calling a failing model, but keep earlier acquisition errors visible.
+                failures.append(f"{item['item_id']}: {exc}")
+                break
         elif kind == "rss_reading":
             if item.get("url"):
                 try:
@@ -276,14 +324,16 @@ def _run_source_job(
                     level=source["level"],
                 )
                 raw.source_platform = "RSS"
-            _analyze_and_publish_reading(db, raw, profile, analyzer, job_id=job_id)
+            _analyze_and_publish_reading(db, raw, profile, analyzer, job_id=job_id, source_item=marker)
 
-        with db.connect(write=True) as con:
-            con.execute(
-                "INSERT OR IGNORE INTO processed_source_items(source_id, item_id, processed_at) "
-                "VALUES (?, ?, ?)",
-                (source_id, item["item_id"], now()),
-            )
+    # Keep failed videos eligible for retry and report partial results with their lesson IDs.
+    if missing_captions:
+        failures.append(
+            "No usable YouTube captions. Configure speech recognition or retry later. "
+            + ", ".join(missing_captions)
+        )
+    if failures:
+        raise AcquisitionError("\n".join(failures))
 
     with db.connect(write=True) as con:
         con.execute(

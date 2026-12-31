@@ -77,7 +77,7 @@ type CompiledModule = {
   resolveLessonHref: (lessonId: string, lessons: Array<{ id: string; type: 'reading' | 'listening' }>) => string;
   formatInspectionDuration: (seconds: number | null | undefined) => string;
   collectCompletedJobLessons: (
-    prev: Map<string, JobRecord['status']>, next: readonly JobRecord[], lessons: readonly LessonSummary[],
+    prev: Map<string, JobRecord['status']>, next: readonly JobRecord[], lessons: readonly LessonSummary[], includeNewSubscriptions?: boolean,
   ) => Array<{ id: string; href: string }>;
   retryErrorKey: (error: unknown) => TranslationKey;
   getInviteStatus: (invite: InviteRecord, nowMs?: number) => 'active' | 'revoked' | 'exhausted' | 'expired';
@@ -407,6 +407,29 @@ describe('pure login & studio helpers', () => {
     expect(previous.get('job-run-1')).toBe('running');
     expect(ui.collectCompletedJobLessons(new Map(), next, catalog)).toEqual([]);
     expect(ui.collectCompletedJobLessons(new Map(next.map(j => [j.id, j.status])), next, catalog)).toEqual([]);
+  });
+
+  it('surfaces scheduled publications once, including partial checks between polls', () => {
+    const job = { ...sampleJobs[2], kind: 'source_run', sourceId: 'src-1', lessonIds: ['EP-12'] };
+    const published = [{ id: 'EP-12', href: '/listening?id=EP-12' }];
+    expect(ui.collectCompletedJobLessons(new Map(), [job], [])).toEqual([]);
+    expect(ui.collectCompletedJobLessons(new Map(), [job], [], true)).toEqual(published);
+    expect(ui.collectCompletedJobLessons(new Map([[job.id, 'running']]), [job], [])).toEqual(published);
+    expect(ui.collectCompletedJobLessons(new Map([[job.id, 'failed']]), [job], [], true)).toEqual([]);
+    expect(ui.collectCompletedJobLessons(new Map(), [{ ...job, status: 'succeeded' }], [], true)).toEqual(published);
+    expect(ui.collectCompletedJobLessons(new Map(), [{ ...job, lessonIds: [] }], [], true)).toEqual([]);
+  });
+
+  it.each(locales)('names scheduled jobs and explains missing captions in %s', initialLocale => {
+    const job = { ...sampleJobs[2], kind: 'source_run', sourceId: 'src-1', lessonIds: ['EP-12'],
+      error: 'No usable YouTube captions. Configure speech recognition or retry later. abcdefghijk' };
+    const html = ui.render(ui.StudioPage, { props: {
+      initialSnapshot: ownerSnapshot, initialTab: 'jobs', initialJobs: [job], initialSources: sampleSources, initialLocale,
+    } }).body;
+    expect(html).toContain('Easy German');
+    expect(html).toContain('abcdefghijk');
+    expect(html).not.toContain('No usable YouTube captions.');
+    expect(html).toContain('/listening?id=EP-12');
   });
 
   it.each([
@@ -1511,6 +1534,19 @@ describe('StudioPage SSR', () => {
     expect(html).toMatch(/<span lang="ar" dir="rtl"[^>]*font-target font-target-rtl[^>]*>صباح/);
   });
 
+  it('shows a scheduled run in place and prevents starting it twice', () => {
+    const props = {
+      initialSnapshot: ownerSnapshot, initialLocale: 'zh', initialTab: 'subscriptions',
+      initialSources: sampleSources, initialSettings: sampleSettings,
+      initialJobs: [{ ...sampleJobs[0], kind: 'source_run', sourceId: 'src-1', status: 'running',
+        progressMessage: 'Analyzing item 1/2: A short film' }],
+    };
+    const html = ui.render(ui.StudioPage, { props }).body.replace(/<!--.*?-->/gs, '');
+    expect(html).toContain('正在制课 1/2: A short film');
+    expect(html).not.toContain('yt-dlp rate limited');
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>\s*立即运行\s*<\/button>/);
+  });
+
   it.each(locales)('requires AI for new subscriptions in %s, but still allows pausing', initialLocale => {
     const props = {
       initialSnapshot: ownerSnapshot, initialLocale, initialTab: 'subscriptions',
@@ -1554,7 +1590,8 @@ describe('StudioPage SSR', () => {
     expect(subsHtml).toContain('Japanese · 日本語');
     expect(subsHtml).toContain('Easy German');
     expect(subsHtml).toContain('yt-dlp rate limited');
-    expect(subsHtml).toContain('youtube_channel');
+    expect(subsHtml).toContain('YouTube');
+    expect(subsHtml).not.toMatch(/>\s*youtube_channel\s*</);
 
     const jobsHtml = ui.render(ui.StudioPage, {
       props: {
