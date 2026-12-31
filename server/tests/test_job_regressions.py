@@ -306,6 +306,108 @@ def test_subscription_skips_underreported_and_unknown_duration(
         assert not con.execute("SELECT * FROM pending_media").fetchall()
 
 
+def test_scheduled_youtube_recovers_captions_and_skips_published_items(
+    owner_client, mock_analyzer, monkeypatch,
+):
+    db = owner_client.app.state.db
+    scheduler = worker.JobWorker(db)
+    source = owner_client.post("/api/studio/sources", json={
+        **LANGS, "name": "Weather", "kind": "youtube_channel", "url": "UC" + "1" * 22,
+        "checkIntervalHours": 2,
+    }).json()["source"]
+    ids = ["testvideo0" + str(i) for i in range(4)]
+    candidates = [
+        {"item_id": vid, "url": f"https://youtu.be/{vid}", "title": "Video"}
+        for vid in [*ids, ids[-1]]
+    ]
+    monkeypatch.setattr(worker, "discover_source_items", lambda *a, **kw: candidates)
+    monkeypatch.setattr(importers, "fetch_youtube_metadata", lambda video_id, *_: {
+        "duration_sec": 2, "title": "Weather", "channel": "Channel", "description": "",
+        "url": f"https://youtu.be/{video_id}", "published": "2026-01-01",
+    })
+    missing = set(ids[:3])
+    visits = []
+
+    def transcript(video_id, *args, **kwargs):
+        visits.append(video_id)
+        if video_id in missing:
+            raise asr.MissingCaptions("Unavailable")
+        return [TranscriptUnit(unit_id="u001", start_sec=0, end_sec=2, text="Bright sky.")]
+
+    def scheduled_check():
+        with db.connect(write=True) as con:
+            con.execute("UPDATE sources SET lastCheckedAt='2020-01-01T00:00:00Z'")
+        assert scheduler._enqueue_due_sources() == 1
+        assert scheduler._enqueue_due_sources() == 0
+        job_id = scheduler._next_queued_job_id()
+        result = worker.process_job(db, job_id, analyzer_factory=lambda _: mock_analyzer)
+        assert result["sourceId"] == source["id"]
+        assert scheduler._enqueue_due_sources() == 0
+        return result
+
+    monkeypatch.setattr(importers, "acquire_youtube_transcript", transcript)
+    partial = scheduled_check()
+    assert visits == ids
+    assert partial["status"] == "failed" and all(vid in partial["error"] for vid in missing)
+    assert len(partial["lessonIds"]) == 1
+    with db.connect() as con:
+        assert [r[0] for r in con.execute("SELECT item_id FROM processed_source_items")] == ids[-1:]
+        assert con.execute("SELECT lastError FROM sources").fetchone()[0] == partial["error"]
+
+    missing.clear()
+    recovered = scheduled_check()
+    assert recovered["status"] == "succeeded" and len(recovered["lessonIds"]) == 3
+    assert len(set(partial["lessonIds"] + recovered["lessonIds"])) == 4
+    assert not scheduled_check()["lessonIds"]
+    assert visits == ids + ids[:3]
+    with db.connect(write=True) as con:
+        assert con.execute("SELECT lastError FROM sources").fetchone()[0] is None
+        con.execute("UPDATE sources SET enabled=0, lastCheckedAt=NULL")
+    assert scheduler._enqueue_due_sources() == 0
+
+
+def test_missing_captions_are_still_reported_if_model_goes_offline(owner_client, mock_analyzer, monkeypatch):
+    db = owner_client.app.state.db
+    job_id = run_subscription(owner_client, "youtube_channel")
+    candidates = [
+        {"item_id": vid, "url": f"https://youtu.be/{vid}", "title": "Video"}
+        for vid in ("missing0001", "analyze0002", "pending0003")
+    ]
+    monkeypatch.setattr(worker, "discover_source_items", lambda *a, **kw: candidates)
+    called = []
+
+    def import_one(url, *args, **kwargs):
+        called.append(url)
+        if len(called) == 1:
+            raise asr.MissingCaptions("Unavailable")
+        raise llm.AnalysisError("Service unavailable")
+
+    monkeypatch.setattr(worker, "import_youtube", import_one)
+    result = worker.process_job(db, job_id, analyzer_factory=lambda _: mock_analyzer)
+    assert result["status"] == "failed" and not result["lessonIds"]
+    assert "missing0001" in result["error"] and "analyze0002: Service unavailable" in result["error"]
+    assert len(called) == 2
+
+
+def test_failed_subscription_marker_rolls_back_publication(owner_client, mock_analyzer, monkeypatch):
+    db = owner_client.app.state.db
+    job_id = run_subscription(owner_client, "rss_reading")
+    monkeypatch.setattr(worker, "discover_source_items", lambda *a, **kw: [
+        {"title": "One", "item_id": "one", "summary": "The sky is blue."},
+    ])
+
+    def simulate_interruption(*args):
+        raise RuntimeError("interrupted before recording the item")
+
+    monkeypatch.setattr(worker, "_record_source_item", simulate_interruption)
+    result = worker.process_job(db, job_id, analyzer_factory=lambda _: mock_analyzer)
+    assert result["status"] == "failed" and "interrupted" in result["error"]
+    assert result["lessonIds"] == []
+    with db.connect() as con:
+        assert not con.execute("SELECT 1 FROM processed_source_items").fetchone()
+        assert not con.execute("SELECT 1 FROM kv_app WHERE key LIKE 'content/lesson/%'").fetchone()
+
+
 def test_youtube_download_exceeds_cap_before_asr(owner_client, monkeypatch, mock_asr):
     db = owner_client.app.state.db
     monkeypatch.setattr(importers, "fetch_youtube_metadata", lambda *_: {"duration_sec": 2})

@@ -512,7 +512,10 @@ def _validate_source_url(kind: str, url: str) -> str:
     cleaned = url.strip()
     try:
         if kind == "youtube_channel":
-            normalized = normalize_youtube_channel_url(cleaned)
+            try:
+                normalized = normalize_youtube_channel_url(cleaned)
+            except ValueError:
+                raise HTTPException(400, "invalid_youtube_source") from None
             if re.fullmatch(r"UC[A-Za-z0-9_-]{20,}", normalized):
                 return normalized
             validate_youtube_url(normalized)
@@ -522,6 +525,28 @@ def _validate_source_url(kind: str, url: str) -> str:
         return cleaned
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+def _ensure_unique_channel(con, url: str, target: str, *, exclude_id: str = "") -> None:
+    # Run within the same write transaction as the insert/update. Preserve old subscriptions.
+    def key(value: str) -> str:
+        normalized = normalize_youtube_channel_url(value)
+        return normalized.casefold() if "/@" in normalized else normalized
+
+    try:
+        requested = key(url)
+    except ValueError:
+        raise HTTPException(400, "invalid_youtube_source") from None
+    existing = con.execute(
+        "SELECT url FROM sources WHERE kind='youtube_channel' AND targetLang=? AND id<>?",
+        (target, exclude_id),
+    )
+    for row in existing:
+        try:
+            if key(row["url"]) == requested:
+                raise HTTPException(409, "duplicate_youtube_source")
+        except ValueError:
+            continue  # Legacy non-channel URLs should not block valid subscriptions.
 
 
 @router.get("/sources")
@@ -537,6 +562,8 @@ def studio_create_source(data: SourceCreateRequest, db=Depends(database)):
     normalized_url = _validate_source_url(data.kind, data.url)
     source_id = f"src_{secrets.token_hex(8)}"
     with db.connect(write=True) as con:
+        if data.kind == "youtube_channel":
+            _ensure_unique_channel(con, normalized_url, data.targetLang)
         row = con.execute(
             "INSERT INTO sources(id, kind, name, url, targetLang, nativeLang, level, "
             "maxDurationSec, checkIntervalHours, enabled, lastCheckedAt, lastError, createdAt) "
@@ -569,6 +596,11 @@ def studio_patch_source(source_id: str, data: SourcePatchRequest, db=Depends(dat
             raise HTTPException(404, "unknown_source")
         if "url" in updates:
             updates["url"] = _validate_source_url(existing["kind"], updates["url"])
+        if existing["kind"] == "youtube_channel" and ("url" in updates or "targetLang" in updates):
+            _ensure_unique_channel(
+                con, updates.get("url", existing["url"]), updates.get("targetLang", existing["targetLang"]),
+                exclude_id=source_id,
+            )
         if updates:
             cols = []
             params = []

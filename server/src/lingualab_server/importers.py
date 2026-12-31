@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, BinaryIO, Literal
-from urllib.parse import parse_qs, urljoin, urlparse
+from urllib.parse import parse_qs, unquote, urljoin, urlparse
 
 import defusedxml.ElementTree as DefusedET
 import feedparser
@@ -296,6 +296,34 @@ def inspect_youtube_video(
     }
 
 
+def _youtube_video_end(info: dict[str, Any], duration: float | None) -> float | None:
+    """Read the playback boundary from video tracks, without fetching the media."""
+    formats = info.get("formats")
+    if not duration or not math.isfinite(duration) or not isinstance(formats, list):
+        return None
+    ends = []
+    for fmt in formats:
+        if not isinstance(fmt, dict) or not isinstance(fmt.get("url"), str):
+            continue
+        if fmt.get("vcodec") in (None, "none") or fmt.get("acodec") != "none":
+            continue
+        # YouTube's direct format URLs can include a fractional duration. Audio
+        # tracks may include encoder padding and extend beyond the last frame.
+        try:
+            raw = parse_qs(urlparse(fmt["url"]).query).get("dur")
+            if not raw:
+                continue
+            seconds = float(raw[0])
+        except ValueError:
+            continue
+        # Do not infer a boundary if the tracks disagree with the video's
+        # reported duration by more than whole-second rounding could explain.
+        if not (seconds > 0 and abs(seconds - duration) < 1):
+            return None
+        ends.append(seconds)
+    return max(ends, default=None)
+
+
 def fetch_youtube_metadata(video_id: str, db: Database, cfg: dict[str, Any]) -> dict[str, Any]:
     url = f"https://www.youtube.com/watch?v={video_id}"
     info = _youtube_info(url, db, cfg, timeout=90)
@@ -307,13 +335,15 @@ def fetch_youtube_metadata(video_id: str, db: Database, cfg: dict[str, Any]) -> 
             published = datetime.strptime(info["upload_date"], "%Y%m%d").date().isoformat()
         else:
             published = datetime.now(UTC).date().isoformat()
-        dur = info.get("duration")
+        dur = float(info.get("duration") or 0)
+        duration = dur if dur > 0 else None
         return {
             "video_id": video_id,
             "title": (info.get("title") or video_id).strip(),
             "published": published,
             "url": info.get("webpage_url") or url,
-            "duration_sec": float(dur) if dur and float(dur) > 0 else None,
+            "duration_sec": duration,
+            "video_end_sec": _youtube_video_end(info, duration),
             "description": (info.get("description") or "").strip(),
             "channel": (info.get("channel") or info.get("uploader") or "YouTube").strip(),
         }
@@ -338,21 +368,32 @@ def import_youtube(
 ) -> tuple[RawReadingSource | None, RawListeningSource | None]:
     video_id = extract_youtube_id(url)
     meta = fetch_youtube_metadata(video_id, db, cfg)
-    duration = check_duration(meta["duration_sec"], max_duration_sec)
+    video_end = meta.get("video_end_sec") if include_listening else None
+    duration = check_duration(meta["duration_sec"], max_duration_sec, probed=video_end)
+    youtube_captions = not (force_asr or (manual_subtitle or "").strip())
     reading: RawReadingSource | None = None
     listening: RawListeningSource | None = None
 
     def check_audio(path: Path) -> None:
-        nonlocal duration
-        duration = check_duration(duration, max_duration_sec, probed=probe_audio_duration(path))
+        nonlocal duration, youtube_captions
+        youtube_captions = False
+        if max_duration_sec:
+            duration = check_duration(duration, max_duration_sec, probed=probe_audio_duration(path))
 
     def transcript() -> list[TranscriptUnit]:
         nonlocal duration
         result = acquire_youtube_transcript(
             video_id, profile, db, cfg,
             force_asr=force_asr, manual_subtitle=manual_subtitle, asr=asr,
-            before_asr=check_audio if max_duration_sec else None,
+            before_asr=check_audio,
         )
+        # A final YouTube cue can remain on display for seconds after playback
+        # ends. Correct only this short overhang. Later speech, long overruns,
+        # pasted subtitles and ASR timestamps still count toward the full limit.
+        if youtube_captions and video_end and result:
+            last = result[-1]
+            if last.start_sec < video_end and 0 < last.end_sec - video_end <= 5:
+                result = [*result[:-1], last.model_copy(update={"end_sec": video_end})]
         duration = check_duration(duration, max_duration_sec, units=result)
         return result
 
@@ -828,34 +869,42 @@ def import_podcast(
 
 
 def normalize_youtube_channel_url(raw: str) -> str:
-    """Normalize a YouTuber @handle, UC... channel ID, or YouTube channel URL safely."""
+    """Canonicalize channel and playlist links, discarding share parameters."""
     cleaned = (raw or "").strip()
-    if not cleaned:
-        raise ValueError("Invalid YouTube channel URL")
-    if re.fullmatch(r"UC[A-Za-z0-9_-]{20,}", cleaned):
+    channel_id = r"UC[A-Za-z0-9_-]{22}"
+    if re.fullmatch(channel_id, cleaned):
         return cleaned
-    if re.fullmatch(r"@[A-Za-z0-9._-]{2,60}", cleaned):
-        return f"https://www.youtube.com/{cleaned}/videos"
+    if cleaned.startswith("@"):
+        cleaned = f"https://www.youtube.com/{cleaned}"
     parsed = validate_youtube_url(cleaned)
     if parsed.hostname == "youtu.be":
-        raise ValueError("Expected a YouTube channel, @handle, or playlist URL")
-    path = parsed.path.rstrip("/")
-    if re.fullmatch(r"/@[A-Za-z0-9._-]{2,60}", path):
-        return f"https://www.youtube.com{path}/videos"
-    return cleaned
+        raise ValueError("Expected a YouTube channel or playlist")
+    path = unquote(parsed.path).rstrip("/")
+    query = parse_qs(parsed.query)
+    channel = re.fullmatch(rf"/channel/({channel_id})(?:/videos)?", path)
+    if channel:
+        return channel.group(1)
+    if path == "/feeds/videos.xml":
+        code = query.get("channel_id", [""])[0]
+        if re.fullmatch(channel_id, code):
+            return code
+    if path in {"/playlist", "/feeds/videos.xml"}:
+        playlist = query.get("list" if path == "/playlist" else "playlist_id", [""])[0]
+        if re.fullmatch(r"[A-Za-z0-9_-]+", playlist):
+            return f"https://www.youtube.com/playlist?list={playlist}"
+    account = re.fullmatch(
+        rf"/(@[\w.-]{{1,60}}|(?:c|user)/[\w.-]+|channel/{channel_id})(?:/(videos|shorts|streams))?", path,
+    )
+    if account:
+        tab = account.group(2) or "videos"
+        return f"https://www.youtube.com/{account.group(1)}/{tab}"
+    raise ValueError("Expected a YouTube channel, @handle, or playlist URL")
 
 
 def _youtube_channel_feed_url(raw: str) -> str | None:
     cleaned = normalize_youtube_channel_url(raw)
-    if re.fullmatch(r"UC[A-Za-z0-9_-]{20,}", cleaned):
+    if cleaned.startswith("UC"):
         return f"https://www.youtube.com/feeds/videos.xml?channel_id={cleaned}"
-    parsed = validate_youtube_url(cleaned)
-    if parsed.hostname != "youtu.be":
-        if parsed.path == "/feeds/videos.xml":
-            return cleaned
-        match = re.match(r"^/channel/(UC[A-Za-z0-9_-]{20,})", parsed.path)
-        if match:
-            return f"https://www.youtube.com/feeds/videos.xml?channel_id={match.group(1)}"
     return None
 
 

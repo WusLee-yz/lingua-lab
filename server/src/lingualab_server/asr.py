@@ -24,6 +24,10 @@ class AcquisitionError(RuntimeError):
     """Raised when timed speech or captions cannot be obtained."""
 
 
+class MissingCaptions(AcquisitionError):
+    """No usable captions and no transcription provider for this video."""
+
+
 class AsrProvider(Protocol):
     def transcribe(self, audio_path: Path, language: str) -> list[TranscriptUnit]: ...
 
@@ -515,7 +519,7 @@ def _download_youtube_audio_and_transcribe(
 ) -> list[TranscriptUnit]:
     provider = asr if asr is not None else build_asr(cfg)
     if provider is None:
-        raise AcquisitionError(
+        raise MissingCaptions(
             "No YouTube captions found and no ASR provider is configured. "
             "Paste an SRT/VTT subtitle or configure ASR in Studio settings."
         )

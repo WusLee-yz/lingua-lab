@@ -237,6 +237,25 @@ def test_retry_reclaims_upload_and_protects_it_from_cleanup(owner_client, still_
     assert expired.status_code == 409 and expired.json()["detail"] == "audio_file_expired"
 
 
+def test_youtube_subscription_rejects_video_and_duplicate_channel(owner_client, monkeypatch):
+    monkeypatch.setattr("lingualab_server.routes.api_studio.validate_external_url", lambda *_: None)
+    path = "/api/studio/sources"
+    data = {
+        "kind": "youtube_channel", "name": "Channel", "url": "@Example",
+        "targetLang": "en", "nativeLang": "zh-CN",
+    }
+    created = owner_client.post(path, json=data).json()["source"]
+    assert created["url"] == "https://www.youtube.com/@Example/videos"
+    duplicate = owner_client.post(path, json={**data, "url": "https://m.youtube.com/@example/videos/?si=share"})
+    assert duplicate.status_code == 409 and duplicate.json()["detail"] == "duplicate_youtube_source"
+    invalid = owner_client.post(path, json={**data, "url": "https://youtube.com/watch?v=abcdefghijk"})
+    assert invalid.status_code == 400 and invalid.json()["detail"] == "invalid_youtube_source"
+    other = owner_client.post(path, json={**data, "targetLang": "ja"}).json()["source"]
+    assert owner_client.patch(f"{path}/{other['id']}", json={"targetLang": "en"}).status_code == 409
+    assert owner_client.patch(f"{path}/{created['id']}", json={"url": "@Example"}).status_code == 200
+    assert owner_client.patch(f"{path}/{other['id']}", json={"enabled": False}).status_code == 200
+
+
 def test_retry_source_checks_existence_and_active_run(owner_client):
     db = owner_client.app.state.db
     source = owner_client.post("/api/studio/sources", json={

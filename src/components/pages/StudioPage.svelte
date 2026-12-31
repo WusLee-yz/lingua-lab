@@ -248,19 +248,19 @@
     return `/${type}?id=${encodeURIComponent(lessonId)}`;
   }
 
-  function justSucceeded(prevStatuses: Map<string, JobRecord['status']>, job: JobRecord): boolean {
-    const prev = prevStatuses.get(job.id);
-    return job.status === 'succeeded' && (prev === 'queued' || prev === 'running');
-  }
-
   export function collectCompletedJobLessons(
     prevStatuses: Map<string, JobRecord['status']>,
     nextJobs: readonly JobRecord[],
     lessons: readonly LessonSummary[],
+    includeNewSubscriptions = false,
   ): Array<{ id: string; href: string }> {
     const ids = new Set<string>();
     for (const job of nextJobs) {
-      if (!justSucceeded(prevStatuses, job)) continue;
+      const prev = prevStatuses.get(job.id);
+      const subscription = job.kind === 'source_run';
+      // Scheduled checks may start and finish between polls, or publish only some items.
+      if (prev !== 'queued' && prev !== 'running' && !(subscription && includeNewSubscriptions && !prev)) continue;
+      if (job.status !== 'succeeded' && !(subscription && job.status === 'failed')) continue;
       for (const id of job.lessonIds) ids.add(id);
     }
     return Array.from(ids, id => ({ id, href: resolveLessonHref(id, lessons) }));
@@ -362,6 +362,7 @@
   const users = $derived(usersState ?? initialUsers ?? []);
 
   const activeJobsCount = $derived(jobs.filter(j => j.status === 'queued' || j.status === 'running').length);
+  const watchingSources = $derived(activeTab !== 'settings' && sources.some(source => source.enabled));
   const hasLlmConfigured = $derived(isStudioLlmConfigured(settings, siteConfig));
   const configureAiLabel = $derived(local('配置 AI →', 'Configure AI →', 'AI を設定 →', 'Configurer l’IA →', 'Configurar IA →', 'KI einrichten →'));
 
@@ -432,8 +433,9 @@
   const lastSubmittedJob = $derived(lastSubmittedJobId
     ? (jobs.find(j => j.id === lastSubmittedJobId) ?? lastSubmittedJobFallback) : null);
   let liveSucceededLessons = $state<Array<{ id: string; href: string }>>(untrack(() => initialLiveLessons));
-  let liveNoticeKind = $state<'completed' | 'retry' | null>(untrack(() => initialLiveLessons.length ? 'completed' : null));
+  let liveNoticeKind = $state<'completed' | 'published' | 'retry' | null>(untrack(() => initialLiveLessons.length ? 'completed' : null));
   const liveJobNotice = $derived(liveNoticeKind === 'retry' ? t('studio.retryQueued', uiLocale)
+    : liveNoticeKind === 'published' ? local('已生成新课程。', 'New lessons available.', '新しいレッスンが追加されました。', 'De nouvelles leçons sont disponibles.', 'Hay nuevas lecciones.', 'Neue Lektionen verfügbar.')
     : liveNoticeKind === 'completed' ? local('任务已完成。', 'Job completed.', 'ジョブが完了しました。', 'Tâche terminée.', 'Tarea completada.', 'Auftrag abgeschlossen.') : null);
   let retryingJobId = $state<string | null>(null);
   let retryError = $state<{ jobId: string; key: TranslationKey } | null>(null);
@@ -649,16 +651,42 @@
     return 'font-de';
   }
 
-  function jobKindLabel(kind: string): string {
+  function jobKindLabel(kind: string, sourceId?: string): string {
     switch (kind) {
       case 'import_youtube': return t('studio.youtube', uiLocale);
       case 'import_web': return t('studio.web', uiLocale);
       case 'import_audio': return t('studio.audio', uiLocale);
       case 'import_text': return t('studio.text', uiLocale);
       case 'import_podcast': return t('studio.podcast', uiLocale);
-      case 'source_run': return t('studio.sources', uiLocale);
+      case 'source_run': return sources.find(s => s.id === sourceId)?.name || t('studio.sources', uiLocale);
       default: return kind;
     }
+  }
+
+  function jobStatusLabel(job: JobRecord): string {
+    if (job.kind === 'source_run' && job.status === 'failed' && job.lessonIds.length) {
+      return local('部分成功', 'Partial success', '一部成功', 'Réussite partielle', 'Éxito parcial', 'Teilerfolg');
+    }
+    return t(`status.${job.status}`, uiLocale);
+  }
+
+  function jobProgress(job: JobRecord): string {
+    if (job.kind !== 'source_run') return job.progressMessage;
+    if (job.status === 'succeeded') {
+      return job.lessonIds.length ? '' : local('没有符合条件的新内容。', 'No new items matched.', '新しい対象コンテンツはありません。', 'Aucun nouveau contenu correspondant.', 'No hay contenido nuevo que cumpla los requisitos.', 'Keine passenden neuen Inhalte.');
+    }
+    if (job.status === 'failed' || job.status === 'queued') return '';
+    const item = /^(Importing|Analyzing) item (.+)$/.exec(job.progressMessage);
+    if (!item) return local('正在检查更新…', 'Checking for updates…', '更新を確認中…', 'Recherche de nouveautés…', 'Buscando novedades…', 'Suche nach neuen Inhalten…');
+    const action = item[1] === 'Analyzing'
+      ? local('正在制课', 'Creating lesson', 'レッスン作成中', 'Création de la leçon', 'Creando lección', 'Lektion wird erstellt')
+      : local('正在导入', 'Importing', '取り込み中', 'Importation', 'Importando', 'Import');
+    return action + ' ' + item[2];
+  }
+
+  function sourceError(message: string): string {
+    return message.replace('No usable YouTube captions. Configure speech recognition or retry later.',
+      local('未取得可用字幕。可启用语音识别，或等下次检查时重试。', 'No usable captions. Enable speech recognition or wait for the next check.', '利用できる字幕がありません。音声認識を有効にするか、次の確認をお待ちください。', 'Aucun sous-titre utilisable. Activez la reconnaissance vocale ou attendez la prochaine vérification.', 'No hay subtítulos disponibles. Activa el reconocimiento de voz o espera a la próxima comprobación.', 'Keine nutzbaren Untertitel. Aktiviere die Spracherkennung oder warte auf die nächste Prüfung.'));
   }
 
   function formatDateTime(iso: string | null | undefined): string {
@@ -672,6 +700,9 @@
     if (!(err instanceof Error) || !err.message) return fallback;
     // Keep localized form validation and avoid exposing raw server messages.
     if (!('status' in err)) return err.message;
+    if (err.message === 'source_already_running') return t('studio.sourceAlreadyRunning', uiLocale);
+    if (err.message === 'duplicate_youtube_source') return local('该学习语言已订阅此频道或播放列表。', 'Already subscribed to this channel or playlist for this language.', 'この言語ではこのチャンネルまたは再生リストを登録済みです。', 'Cette chaîne ou playlist est déjà suivie pour cette langue.', 'Ya sigues este canal o esta lista en este idioma.', 'Dieser Kanal oder diese Playlist ist für diese Sprache bereits abonniert.');
+    if (err.message === 'invalid_youtube_source') return local('请填写频道 @名称、频道链接或播放列表链接。单个视频请在「导入」中添加。', 'Enter a channel @handle, channel URL or playlist URL. Use Import for a single video.', 'チャンネルの @ハンドル、チャンネル URL、再生リスト URL を入力してください。動画単体は「インポート」で追加できます。', 'Saisissez un @identifiant ou un lien de chaîne ou de playlist. Pour une seule vidéo, utilisez l’importation.', 'Introduce un @usuario o un enlace de canal o lista. Para un solo vídeo, usa Importar.', 'Gib einen @Namen, einen Kanal- oder Playlist-Link ein. Einzelne Videos kannst du direkt importieren.');
     if (err.status === 401) return local('请重新登录。', 'Please sign in again.', 'もう一度ログインしてください。', 'Reconnectez-vous.', 'Vuelve a iniciar sesión.', 'Bitte melde dich erneut an.');
     if (err.status === 0) return local('连接失败，请检查网络后重试。', 'Check your connection and try again.', '接続を確認してやり直してください。', 'Vérifiez votre connexion et réessayez.', 'Comprueba la conexión y vuelve a intentarlo.', 'Prüfe deine Verbindung und versuche es erneut.');
     return fallback;
@@ -798,9 +829,11 @@
   let jobsRevision = 0;
 
   function updateJobsWithTransitionCheck(nextJobs: JobRecord[]) {
-    if (nextJobs.some(job => justSucceeded(prevJobStatuses, job))) {
-      liveSucceededLessons = collectCompletedJobLessons(prevJobStatuses, nextJobs, lessons);
-      liveNoticeKind = 'completed';
+    const published = collectCompletedJobLessons(prevJobStatuses, nextJobs, lessons, studioDataLoaded);
+    if (published.length) {
+      liveSucceededLessons = published;
+      liveNoticeKind = nextJobs.some(job => job.kind === 'source_run' && published.some(item => job.lessonIds.includes(item.id)))
+        ? 'published' : 'completed';
       void store.refreshContent();
     }
     prevJobStatuses = new Map(nextJobs.map(j => [j.id, j.status]));
@@ -816,7 +849,15 @@
     jobsRefreshing = true;
     try {
       const res = await client.studio.listJobs();
-      if (revision === jobsRevision) updateJobsWithTransitionCheck(res.jobs);
+      if (revision !== jobsRevision) return;
+      const sourceChanged = res.jobs.some(job => job.kind === 'source_run' && prevJobStatuses.get(job.id) !== job.status);
+      updateJobsWithTransitionCheck(res.jobs);
+      if (sourceChanged || activeTab === 'subscriptions') {
+        const before = sources;
+        const latest = await client.studio.listSources();
+        // A create, toggle or delete during this request takes precedence.
+        if (sources === before && !srcSubmitting && !srcBusyId) sourcesState = latest.sources;
+      }
     } catch {
       // Keep current jobs list on transient poll failure
     } finally {
@@ -873,13 +914,18 @@
     }
   });
 
-  // Auto-poll jobs every 3 seconds while any job is queued or running
+  // A scheduled job can appear even when the queue was empty on the last visit.
   $effect(() => {
-    if (!isOwnerReady || activeJobsCount === 0 || typeof window === 'undefined') return;
-    const timer = window.setInterval(() => {
-      void refreshJobs();
-    }, 3000);
-    return () => window.clearInterval(timer);
+    if (!isOwnerReady || typeof window === 'undefined' || (!activeJobsCount && !watchingSources)) return;
+    const poll = () => {
+      if (!document.hidden) void refreshJobs();
+    };
+    const timer = window.setInterval(poll, activeJobsCount ? 3000 : 15000);
+    document.addEventListener('visibilitychange', poll);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', poll);
+    };
   });
 
   untrack(() => {
@@ -1177,7 +1223,6 @@
     try {
       const { job } = await client.studio.runSource(source.id);
       prependJob(job, false);
-      srcNotice = local(`已触发拉取任务：${job.id}`, `Queued fetch job: ${job.id}`, `取得を予約しました · ${job.id}`, `Récupération planifiée · ${job.id}`, `Descarga programada · ${job.id}`, `Abruf geplant · ${job.id}`);
     } catch (err) {
       srcError = extractError(err, local('立即运行失败。', 'Failed to trigger source run.', '取得を開始できませんでした。', 'Impossible de lancer la récupération.', 'No se pudo iniciar la descarga.', 'Abruf konnte nicht gestartet werden.'));
     } finally {
@@ -1646,7 +1691,7 @@
     class:border-[var(--rule-soft)]={job.status === 'queued'}
     class:text-[var(--ink-secondary)]={job.status === 'queued'}
   >
-    {t(`status.${job.status}`, uiLocale)}
+    {jobStatusLabel(job)}
   </span>
 {/snippet}
 
@@ -2258,7 +2303,7 @@
                 <div role="status" class="border border-[var(--ink-primary)] bg-[var(--bg-focus)] px-4 py-3 space-y-2 text-[13px] [overflow-wrap:anywhere]">
                   <div class="flex flex-wrap items-center gap-2 font-mono-tab text-[12px]">
                     {@render jobBadge(job)}
-                    <span>{job.id} · {jobKindLabel(job.kind)}</span>
+                    <span>{job.id} · {jobKindLabel(job.kind, job.sourceId)}</span>
                     <button
                       type="button"
                       onclick={() => tabOverride = 'jobs'}
@@ -2277,8 +2322,8 @@
                       {t('common.close', uiLocale)}
                     </button>
                   </div>
-                  {#if job.progressMessage}
-                    <p class="text-[var(--ink-secondary)]">{job.progressMessage}</p>
+                  {#if jobProgress(job)}
+                    <p class="text-[var(--ink-secondary)]">{jobProgress(job)}</p>
                   {/if}
                   {#if job.status === 'succeeded'}
                     <div class="flex flex-wrap gap-2">
@@ -2288,7 +2333,7 @@
                     </div>
                   {:else if job.status === 'failed'}
                     {#if job.error}
-                      <p class="text-[var(--signal-red)]">{job.error}</p>
+                      <p class="text-[var(--signal-red)]">{sourceError(job.error)}</p>
                     {/if}
                     {@render retryAction(job)}
                   {/if}
@@ -2347,10 +2392,10 @@
                       {@render jobBadge(job)}
                     </div>
                     <p class="text-[12px] font-mono-tab text-[var(--ink-primary)]">
-                      {jobKindLabel(job.kind)} · {job.targetLang.toUpperCase()}→{job.nativeLang}
+                      {jobKindLabel(job.kind, job.sourceId)} · {job.targetLang.toUpperCase()}→{job.nativeLang}
                     </p>
-                    {#if job.progressMessage}
-                      <p class="text-[12px] text-[var(--ink-secondary)] leading-snug">{job.progressMessage}</p>
+                    {#if jobProgress(job)}
+                      <p class="text-[12px] text-[var(--ink-secondary)] leading-snug">{jobProgress(job)}</p>
                     {/if}
                     {#if job.lessonIds?.length}
                       <div class="flex flex-wrap gap-1.5 pt-1">
@@ -2365,7 +2410,7 @@
                       </div>
                     {/if}
                     {#if job.error}
-                      <p class="text-[12px] text-[var(--signal-red)] break-words">{job.error}</p>
+                      <p class="text-[12px] text-[var(--signal-red)] break-words">{sourceError(job.error)}</p>
                     {/if}
                     {@render retryAction(job)}
                   </li>
@@ -2503,6 +2548,7 @@
             <div class="divide-y divide-[var(--rule-soft)]">
               {#each sources as source (source.id)}
                 {@const busy = srcBusyId === source.id}
+                {@const checking = jobs.find(j => j.sourceId === source.id && (j.status === 'running' || j.status === 'queued'))}
                 <div class="p-4 md:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div class="min-w-0 space-y-1">
                     <div class="flex flex-wrap items-center gap-2">
@@ -2516,8 +2562,8 @@
                       >
                         {source.enabled ? t('status.enabled', uiLocale) : t('status.disabled', uiLocale)}
                       </span>
-                      <span class="font-mono-tab text-[10px] uppercase tracking-[0.06em] px-1.5 py-0.5 border border-[var(--ink-primary)]">
-                        {source.kind}
+                      <span class="font-mono-tab text-[11px]">
+                        {source.kind === 'youtube_channel' ? 'YouTube' : source.kind === 'podcast_rss' ? t('studio.podcast', uiLocale) : 'RSS'}
                       </span>
                       <span class="font-mono-tab text-[11px] text-[var(--ink-secondary)]">
                         {source.targetLang.toUpperCase()}→{source.nativeLang}
@@ -2527,12 +2573,16 @@
                     </div>
                     <p class="font-medium text-[15px] text-[var(--ink-primary)] truncate">{source.name}</p>
                     <p class="font-mono-tab text-[12px] text-[var(--ink-secondary)] truncate" title={source.url}>{source.url}</p>
-                    <p class="font-mono-tab text-[11px] text-[var(--ink-secondary)]">
-                      {local('上次检查', 'Last checked', '最終確認', 'Dernière vérification', 'Última comprobación', 'Letzte Prüfung')}: {formatDateTime(source.lastCheckedAt)}
+                    <p class="font-mono-tab text-[11px] text-[var(--ink-secondary)] break-words">
+                      {#if checking}
+                        {jobProgress(checking) || jobStatusLabel(checking)}
+                      {:else}
+                        {local('上次检查', 'Last checked', '最終確認', 'Dernière vérification', 'Última comprobación', 'Letzte Prüfung')}: {formatDateTime(source.lastCheckedAt)}
+                      {/if}
                     </p>
-                    {#if source.lastError}
+                    {#if source.lastError && !checking}
                       <p class="text-[12px] text-[var(--signal-red)] break-words">
-                        {local('最近错误', 'Last error', '直近のエラー', 'Dernière erreur', 'Último error', 'Letzter Fehler')}: {source.lastError}
+                        {local('最近错误', 'Last error', '直近のエラー', 'Dernière erreur', 'Último error', 'Letzter Fehler')}: {sourceError(source.lastError)}
                       </p>
                     {/if}
                   </div>
@@ -2548,7 +2598,7 @@
                     </button>
                     <button
                       type="button"
-                      disabled={busy || !hasLlmConfigured}
+                      disabled={busy || !!checking || !hasLlmConfigured}
                       onclick={() => handleRunSource(source)}
                       class="min-h-[36px] px-3 bg-[var(--ink-primary)] text-[var(--bg-paper)] disabled:bg-[var(--bg-focus)] disabled:text-[var(--ink-secondary)] disabled:cursor-not-allowed enabled:hover:bg-[var(--signal-red)] font-mono-tab text-[11px] uppercase tracking-[0.06em] transition-colors duration-[var(--motion-mechanical)] ease-linear"
                     >
@@ -2716,9 +2766,9 @@
                         {#if job.status === 'running'}
                           <span class="led-dot sync-led-pulsing bg-[var(--bg-paper)]"></span>
                         {/if}
-                        {t(`status.${job.status}`, uiLocale)}
+                        {jobStatusLabel(job)}
                       </span>
-                      <span class="font-mono-tab text-[12px] font-medium">{jobKindLabel(job.kind)}</span>
+                      <span class="font-mono-tab text-[12px] font-medium">{jobKindLabel(job.kind, job.sourceId)}</span>
                       <span class="font-mono-tab text-[11px] text-[var(--ink-secondary)]">
                         {job.targetLang.toUpperCase()} → {job.nativeLang}
                       </span>
@@ -2730,8 +2780,8 @@
                     </span>
                   </div>
 
-                  {#if job.progressMessage}
-                    <p class="text-[13px] text-[var(--ink-primary)]">{job.progressMessage}</p>
+                  {#if jobProgress(job)}
+                    <p class="text-[13px] text-[var(--ink-primary)]">{jobProgress(job)}</p>
                   {/if}
 
                   {#if job.lessonIds?.length}
@@ -2751,7 +2801,7 @@
                   {/if}
 
                   {#if job.error}
-                    <pre class="mt-1 p-3 border border-[var(--signal-red)] bg-[var(--bg-focus)] text-[var(--signal-red)] font-mono-tab text-[12px] whitespace-pre-wrap break-words">{job.error}</pre>
+                    <pre class="mt-1 p-3 border border-[var(--signal-red)] bg-[var(--bg-focus)] text-[var(--signal-red)] font-mono-tab text-[12px] whitespace-pre-wrap break-words">{sourceError(job.error)}</pre>
                   {/if}
                   {@render retryAction(job)}
                 </div>
