@@ -539,11 +539,12 @@ describe('SelfHostAdapter studio endpoints', () => {
 });
 
 describe('createAutoAdapter', () => {
-  function mockMoeAdapter(): MoeAdapter & {
-    getAuthState: ReturnType<typeof vi.fn>;
-    appKv: { getEntry: ReturnType<typeof vi.fn>; set: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn> };
-    userKv: { getEntry: ReturnType<typeof vi.fn>; set: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn> };
-  } {
+  function mockMoeAdapter(): MoeAdapter {
+    const scope = () => ({
+      getEntry: vi.fn(async () => null),
+      set: vi.fn<MoeAdapter['appKv']['set']>(),
+      delete: vi.fn<MoeAdapter['appKv']['delete']>(),
+    });
     return {
       getAuthState: vi.fn(async () => ({
         authStatus: 'guest' as const,
@@ -554,8 +555,8 @@ describe('createAutoAdapter', () => {
         username: null,
         loginUrl: '/_moe/auth/login',
       })),
-      appKv: { getEntry: vi.fn(async () => null), set: vi.fn(), delete: vi.fn() },
-      userKv: { getEntry: vi.fn(async () => null), set: vi.fn(), delete: vi.fn() },
+      appKv: scope(),
+      userKv: scope(),
     };
   }
 
