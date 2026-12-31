@@ -2,7 +2,7 @@
   import { onDestroy } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { genderBadge, readingSurface } from './ListeningPage.svelte';
-  import EmptyState from '../shared/EmptyState.svelte';
+  import EmptyState, { privateSitePrompt } from '../shared/EmptyState.svelte';
   import M1Spoiler from '../shared/M1Spoiler.svelte';
   import ShortcutModal from '../shared/ShortcutModal.svelte';
   import SyncBadge from '../shared/SyncBadge.svelte';
@@ -32,6 +32,7 @@
   const store = getLabStore();
   const uiLocale = $derived($uiLocaleStore);
   let snapshot = $state.raw(store.getSnapshot());
+  const accessPrompt = $derived(privateSitePrompt(snapshot, uiLocale));
   let loading = $state(Boolean(lessonId));
   let shortcutsOpen = $state(false);
   let focused = $state(false);
@@ -430,7 +431,9 @@
     </div>
   </header>
 
-  {#if lesson}
+  {#if accessPrompt}
+    <main><EmptyState {...accessPrompt} /></main>
+  {:else if lesson}
     <main class="workspace grid" class:focused>
       <article class="specimen flex min-w-0 min-h-0 flex-col">
         <div class="scroll-pane flex-1 min-h-0 overflow-y-auto">

@@ -1,3 +1,18 @@
+<script module lang="ts">
+  import { t } from '../../lib/i18n';
+  import type { LabSnapshot } from '../../lib/sync-store';
+  import type { UiLocale } from '../../lib/types';
+
+  export function privateSitePrompt({ siteConfig, auth }: LabSnapshot, locale: UiLocale) {
+    if (siteConfig.mode !== 'selfhost' || siteConfig.publicRead || !auth.checked || auth.authStatus !== 'guest') return null;
+    return {
+      message: t(siteConfig.needsSetup ? 'sync.setupTitle' : 'sync.signInTitle', locale),
+      actionLabel: t(siteConfig.needsSetup ? 'auth.setup' : 'auth.login', locale),
+      actionHref: auth.loginUrl,
+    };
+  }
+</script>
+
 <script lang="ts">
   export interface Props {
     message: string;

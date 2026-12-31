@@ -46,8 +46,8 @@
 </script>
 
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { languageLabel, resolveUiLocaleFromLang, getUiLocale, isUiLocale, setUiLocale, subscribeUiLocale, t, UI_LOCALES } from '../../lib/i18n';
+  import { onMount, tick } from 'svelte';
+  import { languageLabel, NATIVE_LANG_PRESETS, resolveUiLocaleFromLang, getUiLocale, isUiLocale, setUiLocale, subscribeUiLocale, t, UI_LOCALES } from '../../lib/i18n';
   import {
     BUILTIN_LANGUAGE_PROFILES, getPublication, getTargetLanguagePublication, isDefaultSiteTitle, syncUiLocaleToNativeLang,
   } from '../../lib/languages';
@@ -134,7 +134,6 @@
   let errorKey = $state<keyof typeof authErrors | null>(null);
   let signedOut = $state(false);
 
-  const NATIVE_LANG_PRESETS = ['zh-CN', 'en', 'ja', 'fr', 'es', 'de', 'ko'] as const;
 
   const effectiveInvite = $derived(invitePreFilled ? regInviteCode : (regInviteCode || initialInvite));
   const effectiveReturnTo = $derived(urlParsed ? returnToParam : initialReturnTo);
@@ -181,6 +180,30 @@
     logout_failed: ['退出登录失败。', 'Failed to sign out.', 'ログアウトできませんでした。', 'Échec de la déconnexion.', 'No se pudo cerrar sesión.', 'Abmeldung fehlgeschlagen.'],
   } satisfies Record<string, [string, string, string, string, string, string]>;
   const errorMessage = $derived(errorKey ? local(...authErrors[errorKey]) : null);
+
+  const setupFields: Partial<Record<keyof typeof authErrors, string>> = {
+    token_required: 'token', invalid_setup_token: 'token',
+    username_required: 'username', username_taken: 'username',
+    password_too_short: 'password', password_mismatch: 'confirm',
+    unknown_profile: 'target-lang',
+  };
+  const invalidField = $derived(errorKey ? setupFields[errorKey] : undefined);
+
+  function setupFieldProps(field: string, help?: string) {
+    return {
+      'aria-invalid': invalidField === field || undefined,
+      'aria-describedby': invalidField === field ? ['setup-error', help].filter(Boolean).join(' ') : help,
+    };
+  }
+
+  async function showSetupError(key: keyof typeof authErrors) {
+    errorKey = key;
+    await tick();
+    if (errorKey !== key) return;
+    const target = document.getElementById(invalidField ? 'setup-' + invalidField : 'setup-error');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'center' });
+  }
 
   function authErrorKey(err: unknown, fallback: keyof typeof authErrors): keyof typeof authErrors {
     if (!(err instanceof Error)) return fallback;
@@ -246,28 +269,13 @@
     signedOut = false;
 
     const username = setupUsername.trim();
-    if (!setupToken.trim()) {
-      errorKey = 'token_required';
-      return;
-    }
-    if (!username) {
-      errorKey = 'username_required';
-      return;
-    }
-    if (setupPassword.length < 8) {
-      errorKey = 'password_too_short';
-      return;
-    }
-    if (setupPassword !== setupConfirmPassword) {
-      errorKey = 'password_mismatch';
-      return;
-    }
+    if (!setupToken.trim()) return showSetupError('token_required');
+    if (!username) return showSetupError('username_required');
+    if (setupPassword.length < 8) return showSetupError('password_too_short');
+    if (setupPassword !== setupConfirmPassword) return showSetupError('password_mismatch');
 
     const client = store.getSelfHostClient();
-    if (!client) {
-      errorKey = 'selfhost_unavailable';
-      return;
-    }
+    if (!client) return showSetupError('selfhost_unavailable');
 
     submitting = true;
     try {
@@ -287,7 +295,7 @@
         ? '/studio?tab=jobs&retryExamples=1&lang=' + encodeURIComponent(setupTargetLang)
         : sanitizeReturnTo(effectiveReturnTo, seedExamples ? '/' : '/studio'));
     } catch (err) {
-      errorKey = authErrorKey(err, 'setup_failed');
+      await showSetupError(authErrorKey(err, 'setup_failed'));
     } finally {
       submitting = false;
     }
@@ -597,14 +605,21 @@
             </div>
           {/if}
 
-          {#if errorMessage}
+          {#if errorMessage && activeMode !== 'setup'}
             <div role="alert" class="mb-4 border border-[var(--signal-red)] bg-[var(--bg-focus)] text-[var(--signal-red)] px-3.5 py-2.5 text-[13px]">
               {errorMessage}
             </div>
           {/if}
 
           {#if activeMode === 'setup'}
-            <form onsubmit={handleSetupSubmit} class="space-y-4">
+            {#snippet setupError(field?: string)}
+              {#if errorMessage && invalidField === field}
+                <p id="setup-error" role="alert" tabindex="-1" class="mt-1.5 text-[13px] text-[var(--signal-red)]">
+                  {errorMessage}
+                </p>
+              {/if}
+            {/snippet}
+            <form onsubmit={handleSetupSubmit} oninput={() => errorKey = null} class="space-y-4">
               <fieldset class="space-y-3">
                 <legend class="setup-step">01 · {local('语言组合', 'Language Pair', '言語の組み合わせ', 'Langues', 'Par de idiomas', 'Sprachpaar')}</legend>
                 <div>
@@ -613,6 +628,7 @@
                   </label>
                   <select
                     id="setup-target-lang"
+                    {...setupFieldProps('target-lang')}
                     name="defaultTargetLang"
                     value={setupTargetLang}
                     onchange={(e) => changeSetupTarget(e.currentTarget.value)}
@@ -624,6 +640,7 @@
                       </option>
                     {/each}
                   </select>
+                  {@render setupError('target-lang')}
                 </div>
 
                 <div>
@@ -640,17 +657,18 @@
                     class="auth-field w-full min-h-[42px] px-3 text-[16px] md:text-[14px]"
                   />
                   <div class="flex flex-wrap gap-1.5 mt-2">
-                    {#each NATIVE_LANG_PRESETS as code}
+                    {#each NATIVE_LANG_PRESETS as { code, nativeName } (code)}
                       <button
                         type="button"
+                        lang={code}
                         onclick={() => changeSetupNative(code)}
                         aria-pressed={setupNativeLang === code}
-                        class="font-mono-tab text-[12px] min-h-[36px] px-2 transition-colors duration-[var(--motion-mechanical)] ease-linear"
+                        class="text-[13px] min-h-[36px] px-2 transition-colors duration-[var(--motion-mechanical)] ease-linear"
                         class:bg-[var(--ink-primary)]={setupNativeLang === code}
                         class:text-[var(--bg-paper)]={setupNativeLang === code}
                         class:text-[var(--ink-secondary)]={setupNativeLang !== code}
                       >
-                        {code}
+                        {nativeName}
                       </button>
                     {/each}
                   </div>
@@ -702,14 +720,15 @@
                   </label>
                   <input
                     id="setup-token"
+                    {...setupFieldProps('token', 'setup-token-help')}
                     name="setupToken"
                     type="password"
                     required
                     autocomplete="off"
-                    aria-describedby="setup-token-help"
                     bind:value={setupToken}
                     class="auth-field w-full min-h-[42px] px-3 text-[16px] md:text-[14px]"
                   />
+                  {@render setupError('token')}
                   <p id="setup-token-help" class="mt-1.5 text-[12px] leading-relaxed text-[var(--ink-secondary)]">
                     <span class="block">{local(
                       '如果由编程助手搭建，请按助手给出的方法查看令牌。',
@@ -719,8 +738,8 @@
                       'Si un asistente de programación instaló el sitio, sigue sus instrucciones para encontrar el token.',
                       'Wenn ein Programmierassistent die Website eingerichtet hat, folge seinen Hinweisen zum Token.',
                     )}</span>
-                    <span class="block">{local('本机默认', 'Local default', 'ローカルの既定値', 'Par défaut en local', 'Ruta local predeterminada', 'Lokaler Standardpfad')} · <code>cat data/.setup_token</code></span>
-                    <span class="block">Docker · <code>docker compose exec -T lingualab cat /data/.setup_token</code></span>
+                    <span class="block">{local('本机默认', 'Local default', 'ローカルの既定値', 'Par défaut en local', 'Ruta local predeterminada', 'Lokaler Standardpfad')} · <code>cat data/.setup_token &amp;&amp; echo</code></span>
+                    <span class="block">Docker · <code>docker compose exec -T lingualab cat /data/.setup_token &amp;&amp; echo</code></span>
                   </p>
                 </div>
                 <div>
@@ -729,6 +748,7 @@
                   </label>
                   <input
                     id="setup-username"
+                    {...setupFieldProps('username')}
                     name="username"
                     type="text"
                     required
@@ -737,6 +757,7 @@
                     placeholder="admin"
                     class="auth-field w-full min-h-[42px] px-3 text-[16px] md:text-[14px]"
                   />
+                  {@render setupError('username')}
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -746,6 +767,7 @@
                     </label>
                     <input
                       id="setup-password"
+                      {...setupFieldProps('password')}
                       name="password"
                       type="password"
                       required
@@ -755,6 +777,7 @@
                       placeholder={passwordHint}
                       class="auth-field w-full min-h-[42px] px-3 text-[16px] md:text-[14px]"
                     />
+                    {@render setupError('password')}
                   </div>
                   <div>
                     <label for="setup-confirm" class="block font-mono-tab text-[11px] uppercase tracking-[0.08em] text-[var(--ink-secondary)] mb-1.5">
@@ -762,6 +785,7 @@
                     </label>
                     <input
                       id="setup-confirm"
+                      {...setupFieldProps('confirm')}
                       name="confirmPassword"
                       type="password"
                       required
@@ -771,10 +795,12 @@
                       placeholder={confirmHint}
                       class="auth-field w-full min-h-[42px] px-3 text-[16px] md:text-[14px]"
                     />
+                    {@render setupError('confirm')}
                   </div>
                 </div>
               </fieldset>
 
+              {@render setupError()}
               <button
                 type="submit"
                 disabled={submitting}

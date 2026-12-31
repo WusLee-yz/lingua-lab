@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import EmptyState from '../shared/EmptyState.svelte';
+  import EmptyState, { privateSitePrompt } from '../shared/EmptyState.svelte';
   import ShortcutModal from '../shared/ShortcutModal.svelte';
   import TopNav from '../shared/TopNav.svelte';
   import { formatMonthDay, formatMonthGroup, formatPair } from '../../lib/format';
@@ -20,6 +20,7 @@
 
   const store = getLabStore();
   const uiLocale = $derived($uiLocaleStore);
+  const accessPrompt = $derived(privateSitePrompt($store, uiLocale));
   const identityKey = $derived(viewIdentityKey($store.auth));
   const searchId = $props.id();
 
@@ -270,7 +271,9 @@
   </div>
 
   <main class="max-md:pb-4" class:expanded={filtersOpen}>
-    {#if months.length}
+    {#if accessPrompt}
+      <EmptyState {...accessPrompt} />
+    {:else if months.length}
       <table bind:this={table} class="w-full table-fixed border-separate border-spacing-0" aria-label={label('archive.all', '历史课程')}>
         <colgroup>
           <col class="w-[9%]" /><col class="w-[10%]" /><col /><col class="w-[17%]" /><col class="w-[17%]" />

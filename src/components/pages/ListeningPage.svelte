@@ -207,7 +207,7 @@
     ListeningSegment, SegmentDictationRecord, VocabSourceRef,
   } from '../../lib/types';
   import CharInputBar from '../shared/CharInputBar.svelte';
-  import EmptyState from '../shared/EmptyState.svelte';
+  import EmptyState, { privateSitePrompt } from '../shared/EmptyState.svelte';
   import M1Spoiler from '../shared/M1Spoiler.svelte';
   import ProofDiff from '../shared/ProofDiff.svelte';
   import ShortcutModal from '../shared/ShortcutModal.svelte';
@@ -238,6 +238,7 @@
 
   const store = getLabStore();
   const uiLocale = $derived($uiLocaleStore);
+  const accessPrompt = $derived(privateSitePrompt($store, uiLocale));
   const identityKey = $derived(viewIdentityKey($store.auth));
   const locationSearch = typeof window === 'undefined' ? '' : window.location.search;
   const mobileQuery = new MediaQuery('(width < 768px)');
@@ -387,7 +388,8 @@
   let analysisPeekPinned = $state(false);
   let focusedPeekZone = $state<PeekZone>('stage');
 
-  let originals = $state<Record<number, boolean>>({});
+  // A key records a self-check this session. Its value only controls visibility.
+  let originals = $state<Partial<Record<number, boolean>>>({});
   let shadowCounts = $state<Record<number, number>>({});
   let linkedWord = $state('');
   let linkTimer: number;
@@ -442,7 +444,7 @@
   });
 
   const retellCheckedCount = $derived(
-    (lesson?.segments ?? []).filter(line => !!originals[line.index]).length
+    (lesson?.segments ?? []).filter(line => Object.hasOwn(originals, line.index)).length
   );
 
   $effect.pre(() => {
@@ -1543,7 +1545,9 @@
     {/if}
   </header>
 
-  {#if loading}
+  {#if accessPrompt}
+    <main><EmptyState {...accessPrompt} /></main>
+  {:else if loading}
     <p class="font-mono-tab muted p-6 text-[12px]" role="status">{isSelfHost ? t('common.loading', uiLocale) : 'LOADING…'}</p>
   {:else if !lesson || !seg}
     <EmptyState message={label('empty.listening', '暂无可用的精听课程')} actionLabel={'← ' + chrome.nav.today} actionHref="/" />
@@ -1704,12 +1708,12 @@
             <!-- RETELL left column: clean compact segment list, zero redundant masked analysis -->
             <div class="left-panel-head">
               <h2>{label('listening.retell', '复述句序')} <span class="font-mono-tab">· {retellCheckedCount}/{total}</span></h2>
-              <span class="muted text-[11px]">{label('common.done', '已展开核对')}</span>
+              <span class="muted text-[11px]">{label('listening.checkedThisSession', '本轮已查看')}</span>
             </div>
             <ol class="seg-nav-list">
               {#each lesson.segments as line (line.id)}
                 {@const active = line.index === index}
-                {@const checked = !!originals[line.index]}
+                {@const checked = Object.hasOwn(originals, line.index)}
                 <li>
                   <button type="button" class="list-row-selectable seg-nav-btn" data-selected={active}
                     onclick={() => selectSegment(line.index)}>
@@ -1793,7 +1797,7 @@
             {:else}
               <div class="seg-matrix font-mono-tab" role="group" aria-label={label('listening.retell', '复述句序跳转')}>
                 {#each lesson.segments as line (line.id)}
-                  {@const checked = !!originals[line.index]}
+                  {@const checked = Object.hasOwn(originals, line.index)}
                   {@const current = line.index === index}
                   <button type="button" class="matrix-cell"
                     data-status={checked ? 'passed' : 'empty'}

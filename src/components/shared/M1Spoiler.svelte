@@ -109,7 +109,7 @@
     data-revealed={isVisible ? 'true' : 'false'}
     onclick={() => onToggle?.()}
   >
-    <div class="m1-spoiler-content" use:observeLines={measured => lines = measured}>
+    <div class="m1-spoiler-content" aria-hidden={!isVisible} inert={!isVisible} use:observeLines={measured => lines = measured}>
       {@render children()}
     </div>
     <div class="m1-spoiler-mask" aria-hidden="true">

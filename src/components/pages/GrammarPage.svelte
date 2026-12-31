@@ -3,7 +3,7 @@
   import { MediaQuery } from 'svelte/reactivity';
   import { exerciseCharacters, exerciseProof } from './ListeningPage.svelte';
   import CharInputBar from '../shared/CharInputBar.svelte';
-  import EmptyState from '../shared/EmptyState.svelte';
+  import EmptyState, { privateSitePrompt } from '../shared/EmptyState.svelte';
   import M1Spoiler from '../shared/M1Spoiler.svelte';
   import ProofDiff from '../shared/ProofDiff.svelte';
   import ShortcutModal from '../shared/ShortcutModal.svelte';
@@ -45,6 +45,7 @@
   const searchId = $props.id();
   const options = ['unmastered', 'watch', 'mastered'] as const;
   const uiLocale = $derived($uiLocaleStore);
+  const accessPrompt = $derived(privateSitePrompt($store, uiLocale));
   const shortLabels = $derived(uiLocale === 'de' && isSelfHost
     ? { unmastered: 'Offen', watch: 'Üben', mastered: 'Gelernt' }
     : labels);
@@ -599,7 +600,9 @@
       </div>
     </header>
   {/if}
-  {#if session}
+  {#if accessPrompt}
+    <main><EmptyState {...accessPrompt} /></main>
+  {:else if session}
     <main class="h-[100dvh] flex flex-col max-md:overflow-hidden md:h-screen" style:padding-bottom={keyboardHeight ? keyboardHeight + 'px' : undefined}>
       <div class="max-md:min-h-[calc(44px+env(safe-area-inset-top,0px))] max-md:pt-[env(safe-area-inset-top,0px)] md:h-[var(--topbar-h)] md:px-5 shrink-0 grid grid-cols-[1fr_auto_1fr] items-center bg-[var(--bg-paper)] border-b border-[var(--ink-primary)]">
         <button class="justify-self-start px-4 max-md:min-h-[44px] md:px-0 text-[14px] font-medium truncate max-w-full hover:underline underline-offset-4" onclick={end}>

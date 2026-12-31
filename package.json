@@ -12,18 +12,25 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@astrojs/svelte": "^7.0.5",
+    "@astrojs/svelte": "^9.1.7",
     "@fontsource-variable/literata": "^5.2.5",
     "@fontsource-variable/playfair-display": "^6.0.0",
     "@fontsource/ibm-plex-mono": "^5.2.5",
-    "@tailwindcss/vite": "^4.1.4",
-    "astro": "^5.7.10",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.5.5",
     "svelte": "^5.28.2",
     "tailwindcss": "^4.1.4"
   },
   "devDependencies": {
-    "@astrojs/check": "^0.9.4",
+    "@astrojs/check": "^0.9.12",
+    "esbuild": "^0.28.2",
     "typescript": "^5.8.3",
-    "vitest": "^3.1.2"
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "svgo@4.1.0": {
+      "css-select": "^7.0.0",
+      "css-what": "^8.1.0"
+    }
   }
 }
